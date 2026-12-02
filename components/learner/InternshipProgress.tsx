@@ -34,7 +34,7 @@ import {
 } from "@/lib/interns-api";
 import { mentorAvatar } from "@/lib/avatars";
 import { avatarFor, memberIndex, ROLE_TITLE, ROLE_TAG, useInterns } from "./interns-data";
-import { LinkChips, MyLinksEditor } from "./work-links";
+import { LinkChips, MyAccountsEditor } from "./work-links";
 import { ProjectSubmitCard } from "./ProjectSubmitCard";
 import { useT } from "@/lib/i18n/client";
 import { currentLocale, tk } from "@/lib/i18n/translate";
@@ -546,7 +546,7 @@ function Leaderboard({ data }: { data: LeaderboardData | null }) {
   );
 }
 
-/** Every member's links to the project (Figma, GitHub, Vercel, the server, ...); the student edits their own. */
+/** Every member's links to the project (Figma, GitHub, Vercel, the server, ...), written by the admin; the student gives their accounts. */
 function ProjectLinks() {
   const t = useT();
   const [links, setLinks] = useState<SquadLinks | null>(null);
@@ -571,17 +571,16 @@ function ProjectLinks() {
         <h2 className="text-[1.3em] font-extrabold text-[#14365a]">{t("Project Links")}</h2>
         {me && !editing && (
           <button type="button" onClick={() => setEditing(true)} className="ms-auto text-[0.85em] font-semibold text-[#12939b] hover:underline">
-            {me.links.length ? t("Edit my links") : t("+ Add my links")}
+            {t("My GitHub & Figma accounts")}
           </button>
         )}
       </div>
       {me && editing && (
         <div className="mt-[0.7em] rounded-[0.9em] bg-[#eef6fb] p-[0.7em]">
-          <MyLinksEditor
-            me={me}
-            onSaved={(l) => {
-              setLinks(l);
+          <MyAccountsEditor
+            onSaved={() => {
               setEditing(false);
+              getSquadLinks().then(setLinks, () => {});
             }}
           />
         </div>

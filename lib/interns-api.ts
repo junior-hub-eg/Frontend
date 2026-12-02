@@ -182,7 +182,8 @@ export interface SquadMemberLinks {
   totalXp: number;
   /** The kinds of link this member's role usually shares (suggested first). */
   kinds: WorkLinkKind[];
-  links: { kind: WorkLinkKind; url: string }[];
+  /** access (2 Dec 2026): None, Pending, Invited, Granted, ReadOnly or Failed. */
+  links: { kind: WorkLinkKind; url: string; access?: LinkAccess; accessNote?: string | null }[];
   /** The member shared at least one link. */
   ready: boolean;
 }
@@ -194,9 +195,18 @@ export interface SquadLinks {
   members: SquadMemberLinks[];
 }
 
+export type LinkAccess = "None" | "Pending" | "Invited" | "Granted" | "ReadOnly" | "Failed";
+
 export const getSquadLinks = () => api.get<SquadLinks>("/api/v1/interns/squad/links");
-/** Replaces the student's own links (any number up to 10, any kind); an empty list removes them all. */
-export const saveMyLinks = (links: { kind: WorkLinkKind; url: string }[]) => api.put<SquadLinks>("/api/v1/interns/squad/links", { links });
+
+/** The student's accounts (2 Dec 2026): the admin gives access to the project's GitHub repository and Figma file. */
+export interface StudentAccounts {
+  githubUsername: string | null;
+  figmaEmail: string | null;
+}
+export const getMyAccounts = () => api.get<StudentAccounts>("/api/v1/student/accounts");
+/** An empty value removes it. A new GitHub username sends the repository invites at once. */
+export const saveMyAccounts = (body: { githubUsername: string; figmaEmail: string }) => api.put<StudentAccounts>("/api/v1/student/accounts", body);
 
 /* ---------- Internship access, matchmaking and own tasks ---------- */
 
