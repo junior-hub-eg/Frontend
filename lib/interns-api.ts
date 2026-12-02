@@ -389,3 +389,65 @@ export const getChatMessages = (w: string | null, before?: string) =>
 export const sendChatMessage = (w: string | null, body: string) =>
   api.post<ChatMessage>("/api/v1/interns/chat/messages", { with: w, body }, timeout());
 export const markChatRead = (w: string | null) => api.post<void>("/api/v1/interns/chat/read", { with: w }, timeout());
+
+// ---------- Phase E (3 Dec 2026): demo video, peer evaluation, public portfolio ----------
+
+export interface DemoVideo {
+  url: string | null;
+  setByName: string | null;
+  setUtc: string | null;
+}
+
+/** The squad's demo video; no one submits before it is added. */
+export const getDemoVideo = () => api.get<DemoVideo>("/api/v1/interns/project/demo");
+export const setDemoVideo = (url: string) => api.put<DemoVideo>("/api/v1/interns/project/demo", { url });
+
+/** A teammate and the signed-in student's own (optional, anonymous) evaluation of them; scores null until rated. */
+export interface MyPeerReview {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  teamwork: number | null;
+  communication: number | null;
+  delivery: number | null;
+  comment: string | null;
+  updatedUtc: string | null;
+}
+
+export const getPeerReviews = () => api.get<MyPeerReview[]>("/api/v1/interns/peer-reviews");
+export const ratePeer = (studentId: string, body: { teamwork: number; communication: number; delivery: number; comment?: string }) =>
+  api.put<MyPeerReview>(`/api/v1/interns/peer-reviews/${studentId}`, body);
+
+export interface PortfolioSettings {
+  isPublic: boolean;
+  slug: string | null;
+}
+
+export const getPortfolioSettings = () => api.get<PortfolioSettings>("/api/v1/student/portfolio");
+export const setPortfolioPublic = (isPublic: boolean) => api.put<PortfolioSettings>("/api/v1/student/portfolio", { isPublic });
+
+export interface PortfolioProject {
+  title: string;
+  description: string;
+  techStack: string[];
+  level: string;
+  squadName: string;
+  role: string;
+  completedUtc: string | null;
+  demoVideoUrl: string | null;
+  repoUrl: string | null;
+  tasksDone: number;
+  pointsDone: number;
+}
+
+export interface Portfolio {
+  fullName: string;
+  photoUrl: string | null;
+  trackName: string | null;
+  totalXp: number;
+  projects: PortfolioProject[];
+}
+
+/** Anyone with the link; 404 when the portfolio is not public. */
+export const getPublicPortfolio = (slug: string) => api.get<Portfolio>(`/api/v1/portfolio/${encodeURIComponent(slug)}`);

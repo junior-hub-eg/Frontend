@@ -662,4 +662,11 @@ export const mentorArea: Record<string, string> = {
   "Reject": "رفض",
   "Why not? (optional)": "سبب الرفض (اختياري)",
   "1 day": "يوم واحد",
+  // Phase E: demo and peer evaluation
+  "{n} ratings": "{n} تقييمات",
+  "1 rating": "تقييم واحد",
+  "Anonymous: you see the averages and comments, never who wrote them. Students never see theirs.": "من دون أسماء: ترى المتوسطات والتعليقات دون معرفة كاتبيها، ولا يرى الطلاب تقييماتهم.",
+  "Demo and peer evaluation": "العرض التوضيحي وتقييم الزملاء",
+  "Peer evaluation": "تقييم الزملاء",
+  "{a} of {b} members rated": "قيّم {a} من {b} أعضاء",
 };

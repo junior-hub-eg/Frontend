@@ -685,3 +685,28 @@ export const getSquadCandidates = (squadId: string) => api.get<SquadCandidates>(
 /** Adds the student in the role; ROLE_SEATS_FULL / SQUAD_FULL when no seat is left. */
 export const addSquadStudent = (squadId: string, studentId: string, role: SquadSeatRole) =>
   api.post<void>(`/api/v1/monitor/squads/${squadId}/students`, { studentId, role });
+
+/** What a member was given by teammates (phase E): averages from 1 to 5 and comments, never who wrote them. */
+export interface PeerSummary {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  count: number;
+  teamwork: number | null;
+  communication: number | null;
+  delivery: number | null;
+  comments: string[];
+}
+
+export interface SubmissionExtras {
+  demoVideoUrl: string | null;
+  demoSetByName: string | null;
+  demoSetUtc: string | null;
+  reviewersDone: number;
+  reviewersTotal: number;
+  peerReviews: PeerSummary[];
+}
+
+/** The squad's demo video and its anonymous peer evaluations. */
+export const getSubmissionExtras = (squadId: string) => api.get<SubmissionExtras>(`/api/v1/monitor/squads/${squadId}/submission`);

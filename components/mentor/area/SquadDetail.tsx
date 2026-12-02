@@ -17,6 +17,7 @@ import {
 } from "../mentor-area-ui";
 import { useApi } from "../use-api";
 import { AtRiskBanner, LeaveRequestsCard } from "./leave-requests";
+import { SubmissionCard } from "./submission-card";
 import { SquadIcon, useSquadText } from "./squad-parts";
 import { BoardTab, ChatTab, LinksTab, MembersTab, ProjectTab, ReviewsTab, SprintTimeline } from "./squad-tabs";
 
@@ -118,6 +119,7 @@ export default function SquadDetail({ id }: { id: string }) {
       </Card>
 
       {tab === "members" && <SprintTimeline detail={data} />}
+      {tab === "reviews" && <SubmissionCard squadId={s.id} />}
 
       {dialog === "late" && <LateDialog id={id} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); reload(); }} />}
       {dialog === "date" && <DateDialog detail={data} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); reload(); }} />}
