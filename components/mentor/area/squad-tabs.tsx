@@ -14,6 +14,7 @@ import { EmbeddedChat } from "@/components/chat/ChatWorkspace";
 import { cn } from "@/lib/utils";
 import { Card, MentorAvatar, Pill, RolePill, SecondaryButton, SelectPill, useRelative, type Tone } from "../mentor-area-ui";
 import { AddSquadStudents } from "./AddSquadStudents";
+import { AddTaskDialog, TaskCardExtras } from "./board-actions";
 
 const day = (iso: string, intl: string) => new Date(iso).toLocaleDateString(intl, { month: "short", day: "numeric" });
 
@@ -224,8 +225,9 @@ const COLUMNS: { status: BoardTask["status"]; label: string; dot: string }[] = [
   { status: "Done", label: "Done", dot: "bg-[#16a34a]" },
 ];
 
-export function BoardTab({ detail }: { detail: SquadDetail }) {
+export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged: () => void }) {
   const { t } = useI18n();
+  const [adding, setAdding] = useState(false);
   const active = detail.sprints.find((s) => s.status === "Active") ?? detail.sprints[detail.sprints.length - 1];
   const [sprintId, setSprintId] = useState(active?.id ?? "");
   const [role, setRole] = useState("all");
@@ -239,11 +241,16 @@ export function BoardTab({ detail }: { detail: SquadDetail }) {
         <div>
           <h3 className="text-[1.05em] font-bold text-[#1b2d54]">{t("{sprint} board", { sprint: sprint?.name ?? t("Sprint") })}</h3>
           <p className="text-[0.8em] text-[#64748b]">
-            {t("{n} tasks · {d} done · students move the cards, you can follow the progress here", { n: tasks.length, d: doneCount })}
+            {t("{n} tasks · {d} done · you write the tasks and approve the work sent to review", { n: tasks.length, d: doneCount })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-[0.5em]">
-          <span className="rounded-full bg-[#eef1f5] px-[0.9em] py-[0.35em] text-[0.75em] text-[#475467]">{t("Read-only for monitors")}</span>
+          {sprint?.status === "Active" && (
+            <button type="button" onClick={() => setAdding(true)}
+              className="rounded-full bg-[#1b2d54] px-[1em] py-[0.4em] text-[0.8em] font-semibold text-white hover:bg-[#14365a]">
+              + {t("Add task")}
+            </button>
+          )}
           <SelectPill label={t("Role")} value={role} onChange={setRole} options={[{ value: "all", label: t("All roles") }, ...roles.map((r) => ({ value: r, label: t(r === "UIUX" ? "UI/UX" : r) }))]} />
           <SelectPill label={t("Sprint")} value={sprintId} onChange={setSprintId} options={detail.sprints.map((s) => ({ value: s.id, label: s.name }))} />
         </div>
@@ -266,6 +273,7 @@ export function BoardTab({ detail }: { detail: SquadDetail }) {
                       <span className="rounded-full bg-[#eef1f5] px-[0.6em] py-[0.15em] text-[0.72em] text-[#475467]">{t("{n} pts", { n: task.storyPoints })}</span>
                       {task.assigneeName && <MentorAvatar name={task.assigneeName} photoUrl={task.assigneePhotoUrl} className="ms-auto size-[1.9em]" />}
                     </div>
+                    <TaskCardExtras task={task} onChanged={onChanged} />
                   </li>
                 ))}
               </ul>
@@ -273,6 +281,10 @@ export function BoardTab({ detail }: { detail: SquadDetail }) {
           );
         })}
       </div>
+      {adding && (
+        <AddTaskDialog detail={detail} sprintEnd={sprint?.endDate} onClose={() => setAdding(false)}
+          onDone={() => { setAdding(false); onChanged(); }} />
+      )}
     </>
   );
 }

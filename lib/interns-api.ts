@@ -4,7 +4,7 @@
  * for example NO_SQUAD, NOT_TASK_OWNER or INVALID_TRANSITION.
  */
 import type { CatalogLink } from "@/lib/projects-api";
-import { api } from "@/lib/api-client";
+import { API_BASE_URL, api } from "@/lib/api-client";
 
 export type SquadRole = "Frontend" | "Backend" | "UIUX" | "AI" | "Testing" | "Data" | "Mobile" | "Gaming";
 export type TaskStatus = "ToDo" | "InProgress" | "Review" | "Done";
@@ -80,7 +80,32 @@ export interface SquadTask {
   storyPoints: number;
   assignee: { studentId: string; firstName: string; photoUrl: string | null; role: SquadRole } | null;
   isMine: boolean;
+  description?: string | null;
+  /** The deadline, YYYY-MM-DD (2 Dec 2026); daysLeft is negative once past. */
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  /** Past the deadline and not yet in Review: the student cannot move it. */
+  isLate?: boolean;
+  canExtend?: boolean;
+  /** The monitor used the one extension. */
+  extended?: boolean;
+  evidenceUrl?: string | null;
+  /** A signed link, relative to the API. */
+  evidenceImageUrl?: string | null;
+  /** What the monitor asked for when they returned the task. */
+  returnComment?: string | null;
 }
+
+/** Sends an own task to Review with the link to the work and a screenshot (1 Dec 2026). */
+export function sendTaskEvidence(taskId: string, url: string, screenshot: File) {
+  const form = new FormData();
+  form.append("url", url);
+  form.append("screenshot", screenshot);
+  return api.postForm<MoveTaskResult>(`/api/v1/interns/tasks/${taskId}/evidence`, form);
+}
+
+/** An API-relative link (the screenshot's) made absolute. */
+export const apiHref = (path: string) => `${API_BASE_URL}${path}`;
 
 export interface TaskBoard {
   sprintId: string;

@@ -106,7 +106,7 @@ export default function SquadDetail({ id }: { id: string }) {
         <div className="pt-[1.2em]">
           {tab === "members" && <MembersTab detail={data} onChanged={reload} />}
           {tab === "project" && <ProjectTab detail={data} />}
-          {tab === "board" && <BoardTab detail={data} />}
+          {tab === "board" && <BoardTab detail={data} onChanged={reload} />}
           {tab === "links" && <LinksTab detail={data} onLinks={(links) => setData({ ...data, links })} />}
           {tab === "reviews" && <ReviewsTab detail={data} />}
           {tab === "chat" && <ChatTab detail={data} />}

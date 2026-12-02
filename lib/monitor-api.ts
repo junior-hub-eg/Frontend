@@ -282,7 +282,31 @@ export interface BoardTask {
   assigneeName: string | null;
   assigneePhotoUrl: string | null;
   role: string | null;
+  description?: string | null;
+  /** The deadline, YYYY-MM-DD (2 Dec 2026); daysLeft is negative once past. */
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  isLate?: boolean;
+  /** Late and not extended yet: the monitor may extend it once. */
+  canExtend?: boolean;
+  extended?: boolean;
+  evidenceUrl?: string | null;
+  /** A signed link, relative to the API. */
+  evidenceImageUrl?: string | null;
+  returnComment?: string | null;
 }
+
+/** The monitor writes a task for a member, with a deadline (by default the sprint's last day). */
+export const addMonitorTask = (
+  squadId: string,
+  body: { title: string; description?: string; assigneeStudentId: string; storyPoints?: number; dueDate?: string },
+) => api.post<unknown>(`/api/v1/monitor/squads/${squadId}/tasks`, body);
+/** Approve a task in Review: Done, with the student's XP. */
+export const approveTask = (taskId: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/approve`);
+/** Return a task in Review to In progress with what to change. */
+export const returnTask = (taskId: string, comment: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/return`, { comment });
+/** Give a late task a new deadline; once only. */
+export const extendTask = (taskId: string, dueDate: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/extend`, { dueDate });
 
 export type LinkStatus = "Unknown" | "Reachable" | "Expired" | "NotReachable";
 
