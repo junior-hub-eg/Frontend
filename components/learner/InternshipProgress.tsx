@@ -292,7 +292,7 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
         e.dataTransfer.setData("text/plain", task.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      className={`relative rounded-[0.9em] bg-white p-[0.7em] shadow-sm ${task.isMine && !locked ? "cursor-grab active:cursor-grabbing" : ""} ${
+      className={`relative min-w-0 rounded-[0.9em] bg-white p-[0.7em] shadow-sm ${task.isMine && !locked ? "cursor-grab active:cursor-grabbing" : ""} ${
         task.isMine && task.status === "Review" ? "border-s-[0.3em] border-s-[#ff9a1f]" : ""
       } ${task.isLate ? "border-s-[0.3em] border-s-[#d64545]" : ""}`}
     >
@@ -456,7 +456,7 @@ function TaskBoard({
                 </span>
               </div>
 
-              <ul className="grid gap-[0.6em]">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-[0.6em]">
                 {col.tasks.map((task) => (
                   <TaskCard
                     key={task.id}
