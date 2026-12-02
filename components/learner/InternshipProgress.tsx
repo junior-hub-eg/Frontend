@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ListChecks,
   MoreHorizontal,
+  OctagonAlert,
   Plane,
   Plus,
   Star,
@@ -21,6 +22,7 @@ import {
 import { errorMessage } from "@/lib/api-client";
 import {
   apiHref,
+  blockTask,
   getSquadLinks,
   moveTask,
   sendTaskEvidence,
@@ -31,11 +33,13 @@ import {
   type Sprint,
   type TaskBoard as TaskBoardData,
   type TaskStatus,
+  unblockTask,
 } from "@/lib/interns-api";
 import { mentorAvatar } from "@/lib/avatars";
 import { avatarFor, memberIndex, ROLE_TITLE, ROLE_TAG, useInterns } from "./interns-data";
 import { LinkChips, MyAccountsEditor } from "./work-links";
 import { WorkActivityCard } from "./work-activity";
+import { LeaveCard } from "./leave-requests";
 import { ProjectSubmitCard } from "./ProjectSubmitCard";
 import { useT } from "@/lib/i18n/client";
 import { currentLocale, tk } from "@/lib/i18n/translate";
@@ -277,12 +281,44 @@ function SprintCard({ sprint }: { sprint: Sprint | null }) {
   );
 }
 
-function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex: number; onMove: (task: SquadTask, to: TaskStatus) => void }) {
+function TaskCard({
+  task,
+  avatarIndex,
+  onMove,
+  onChanged,
+}: {
+  task: SquadTask;
+  avatarIndex: number;
+  onMove: (task: SquadTask, to: TaskStatus) => void;
+  onChanged: () => void;
+}) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
   // Decisions of 1–2 Dec 2026: Done is the monitor's, and a late task is locked.
   const locked = task.status === "Done" || !!task.isLate;
   const moves = locked ? [] : BOARD_COLUMNS.filter((s) => s !== task.status && s !== "Done");
+  // Phase D: the assignee says what blocks an open task; the monitor is told.
+  const canBlock = task.isMine && !task.isLate && (task.status === "ToDo" || task.status === "InProgress");
+
+  async function saveBlock(clear: boolean) {
+    setBusy(true);
+    setBlockError(null);
+    try {
+      if (clear) await unblockTask(task.id);
+      else await blockTask(task.id, reason.trim());
+      setBlocking(false);
+      setReason("");
+      onChanged();
+    } catch (e) {
+      setBlockError(errorMessage(e, "We couldn't save this. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const tag = task.assignee ? ROLE_TAG[task.assignee.role] : null;
   const avatar = task.assignee ? avatarFor(task.assignee.photoUrl, avatarIndex) : null;
 
@@ -295,10 +331,47 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
       }}
       className={`relative min-w-0 rounded-[0.9em] bg-white p-[0.7em] shadow-sm ${task.isMine && !locked ? "cursor-grab active:cursor-grabbing" : ""} ${
         task.isMine && task.status === "Review" ? "border-s-[0.3em] border-s-[#ff9a1f]" : ""
-      } ${task.isLate ? "border-s-[0.3em] border-s-[#d64545]" : ""}`}
+      } ${task.isLate || task.blockedReason ? "border-s-[0.3em] border-s-[#d64545]" : ""}`}
     >
       <p className="text-[0.85em] font-semibold text-[#14365a]">{task.title}</p>
       <TaskDeadline task={task} />
+      {task.blockedReason && (
+        <p className="mt-[0.4em] flex items-start gap-[0.3em] rounded-[0.5em] bg-[#fdecec] px-[0.5em] py-[0.3em] text-[0.7em] text-[#b83232]">
+          <OctagonAlert className="mt-[0.1em] h-[1.1em] w-[1.1em] shrink-0" />
+          <span>
+            <span className="font-bold">{t("Blocked:")}</span> {task.blockedReason}
+          </span>
+        </p>
+      )}
+      {blocking && (
+        <form
+          className="mt-[0.4em] grid gap-[0.3em]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (reason.trim()) void saveBlock(false);
+          }}
+        >
+          <textarea
+            value={reason}
+            maxLength={500}
+            rows={2}
+            autoFocus
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("What stops you? Your monitor will see it.")}
+            aria-label={t("What blocks this task")}
+            className="w-full rounded-[0.5em] border border-[#14365a]/15 px-[0.5em] py-[0.3em] text-[0.75em] outline-none focus:ring-2 focus:ring-[#d64545]/30"
+          />
+          <div className="flex justify-end gap-[0.3em] text-[0.7em]">
+            <button type="button" onClick={() => setBlocking(false)} className="rounded-[0.5em] px-[0.6em] py-[0.25em] font-semibold text-[#14365a]/70">
+              {t("Cancel")}
+            </button>
+            <button type="submit" disabled={busy || !reason.trim()} className="rounded-[0.5em] bg-[#d64545] px-[0.7em] py-[0.25em] font-semibold text-white disabled:opacity-50">
+              {t("Tell my monitor")}
+            </button>
+          </div>
+        </form>
+      )}
+      {blockError && <p className="mt-[0.3em] text-[0.7em] font-semibold text-[#b83232]">{blockError}</p>}
       {task.returnComment && task.status !== "Done" && (
         <p className="mt-[0.4em] rounded-[0.5em] bg-[#fff4e0] px-[0.5em] py-[0.3em] text-[0.7em] text-[#8a5300]">
           <span className="font-bold">{t("Your monitor:")}</span> {task.returnComment}
@@ -342,7 +415,7 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
             {t("Assigned to you")}
           </span>
         )}
-        {task.isMine && moves.length > 0 ? (
+        {task.isMine && (moves.length > 0 || canBlock) ? (
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -372,6 +445,20 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
               {to === "Review" ? t("Send to Review") : t("Move to {column}", { column: t(COLUMN_STYLE[to].title) })}
             </button>
           ))}
+          {canBlock && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMenuOpen(false);
+                if (task.blockedReason) void saveBlock(true);
+                else setBlocking(true);
+              }}
+              className="w-full rounded-[0.5em] px-[0.6em] py-[0.4em] text-start text-[0.75em] font-semibold text-[#b83232] hover:bg-[#fdecec]"
+            >
+              {task.blockedReason ? t("Clear the block") : t("I'm blocked")}
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -385,11 +472,13 @@ function TaskBoard({
   board,
   members,
   onMove,
+  onChanged,
   message,
 }: {
   board: TaskBoardData | null;
   members: Map<string, number>;
   onMove: (task: SquadTask, to: TaskStatus) => void;
+  onChanged: () => void;
   message: string | null;
 }) {
   const t = useT();
@@ -464,6 +553,7 @@ function TaskBoard({
                     task={task}
                     avatarIndex={(task.assignee && members.get(task.assignee.studentId)) ?? 0}
                     onMove={onMove}
+                    onChanged={onChanged}
                   />
                 ))}
               </ul>
@@ -689,7 +779,8 @@ export default function InternshipProgress() {
             <ProjectSubmitCard />
             <ProjectLinks />
             <WorkActivityCard className={solid} />
-            <TaskBoard board={board} members={memberIndex(squad)} onMove={handleMove} message={moveError} />
+            <LeaveCard className={solid} onChanged={() => void reload()} />
+            <TaskBoard board={board} members={memberIndex(squad)} onMove={handleMove} onChanged={() => void reload()} message={moveError} />
           </div>
 
           {/* Leaderboard: last on mobile, under the pod on desktop */}

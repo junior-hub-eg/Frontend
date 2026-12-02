@@ -176,7 +176,13 @@ export interface SquadRow {
   submittedCount: number;
   warnings: number;
   members: PersonRef[];
+  /** Set by the hourly watch while the squad is at risk (phase D). */
+  atRiskSinceUtc?: string | null;
+  /** BehindSchedule, LateTasks, BlockedTasks or InactiveMembers. */
+  riskReasons?: RiskReason[];
 }
+
+export type RiskReason = "BehindSchedule" | "LateTasks" | "BlockedTasks" | "InactiveMembers";
 
 export interface OverviewStats {
   squads: number;
@@ -294,6 +300,9 @@ export interface BoardTask {
   /** A signed link, relative to the API. */
   evidenceImageUrl?: string | null;
   returnComment?: string | null;
+  /** The student said they are stuck: why, and since when. */
+  blockedReason?: string | null;
+  blockedUtc?: string | null;
 }
 
 /** The monitor writes a task for a member, with a deadline (by default the sprint's last day). */
@@ -307,6 +316,30 @@ export const approveTask = (taskId: string) => api.post<unknown>(`/api/v1/monito
 export const returnTask = (taskId: string, comment: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/return`, { comment });
 /** Give a late task a new deadline; once only. */
 export const extendTask = (taskId: string, dueDate: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/extend`, { dueDate });
+/** Clear a student's "I'm blocked" flag once the monitor has helped. */
+export const unblockTask = (taskId: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/unblock`);
+
+export interface LeaveRequestRow {
+  id: string;
+  squadId: string;
+  squadName: string;
+  studentId: string;
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+  decisionNote: string | null;
+  decidedUtc: string | null;
+  createdUtc: string;
+}
+
+/** Leave requests from the monitor's squads, newest first. */
+export const getLeaveRequests = () => api.get<LeaveRequestRow[]>("/api/v1/monitor/leave-requests");
+/** Approve (the student's open deadlines move later by the leave's length) or reject a leave request. */
+export const decideLeave = (id: string, approve: boolean, note?: string) =>
+  api.post<LeaveRequestRow>(`/api/v1/monitor/leave-requests/${id}/decide`, { approve, note: note || undefined });
 
 export type LinkStatus = "Unknown" | "Reachable" | "Expired" | "NotReachable";
 

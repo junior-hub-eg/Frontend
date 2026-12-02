@@ -648,4 +648,18 @@ export const mentorArea: Record<string, string> = {
   "Extended once": "مُددت مرة",
   "Screenshot of the work": "صورة من العمل",
   "{n} tasks · {d} done · you write the tasks and approve the work sent to review": "{n} مهام · {d} منجزة · أنت تكتب المهام وتعتمد العمل المرسل للمراجعة",
+
+  // Phase D: blocked tasks, squads at risk, leave requests
+  "Mark as unblocked": "رفع حالة التوقف",
+  "This squad is at risk": "هذا الفريق معرّض للخطر",
+  "Behind the sprint schedule": "متأخر عن جدول السبرنت",
+  "Two or more late tasks": "مهمتان متأخرتان أو أكثر",
+  "A task has been blocked for 2 days": "مهمة متوقفة منذ يومين",
+  "Half the members have been inactive for 5 days": "نصف الأعضاء غير نشطين منذ 5 أيام",
+  "Waiting for you": "بانتظارك",
+  "An approved leave moves the student's open deadlines later by its length.": "عند الموافقة على الإجازة تُؤجَّل مواعيد مهام الطالب المفتوحة بعدد أيامها.",
+  "Note:": "ملاحظة:",
+  "Reject": "رفض",
+  "Why not? (optional)": "سبب الرفض (اختياري)",
+  "1 day": "يوم واحد",
 };

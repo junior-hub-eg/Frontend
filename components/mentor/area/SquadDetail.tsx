@@ -16,6 +16,7 @@ import {
   SquadStatePill, UnderlineTabs, inputCls,
 } from "../mentor-area-ui";
 import { useApi } from "../use-api";
+import { AtRiskBanner, LeaveRequestsCard } from "./leave-requests";
 import { SquadIcon, useSquadText } from "./squad-parts";
 import { BoardTab, ChatTab, LinksTab, MembersTab, ProjectTab, ReviewsTab, SprintTimeline } from "./squad-tabs";
 
@@ -94,8 +95,11 @@ export default function SquadDetail({ id }: { id: string }) {
           <SecondaryButton disabled={done || !!data.pendingDateChange} onClick={() => setDialog("date")}><CalendarClock className="size-[1.1em]" /> {t("Propose date change")}</SecondaryButton>
           <SecondaryButton danger onClick={() => setDialog("report")}><Flag className="size-[1.1em]" /> {t("Report to Admin")}</SecondaryButton>
         </div>
+        <AtRiskBanner squad={s} />
         {notice && <p role="status" className="mt-[1em] rounded-[0.8em] bg-[#e3f6ea] px-[1em] py-[0.6em] text-[0.85em] text-[#167a3e]">{notice}</p>}
       </Card>
+
+      {!done && <LeaveRequestsCard squadId={s.id} onChanged={reload} />}
 
       <Card>
         <UnderlineTabs

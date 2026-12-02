@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, ExternalLink, RotateCcw } from "lucide-react";
+import { Check, Clock, ExternalLink, OctagonAlert, RotateCcw } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
 import { apiHref } from "@/lib/interns-api";
 import { useI18n } from "@/lib/i18n/client";
-import { addMonitorTask, approveTask, extendTask, returnTask, type BoardTask, type SquadDetail } from "@/lib/monitor-api";
+import { addMonitorTask, approveTask, extendTask, returnTask, unblockTask, type BoardTask, type SquadDetail } from "@/lib/monitor-api";
 import { cn } from "@/lib/utils";
 import { Dialog, Field, PrimaryButton, SecondaryButton, inputCls } from "../mentor-area-ui";
 
@@ -86,6 +86,16 @@ export function TaskCardExtras({ task, onChanged }: { task: BoardTask; onChanged
           </span>
           {task.extended && <span className="font-semibold text-[#a35f00]">{t("Extended once")}</span>}
         </p>
+      )}
+      {task.blockedReason && (
+        <div className="space-y-[0.4em] rounded-[0.6em] bg-[#fdecec] px-[0.6em] py-[0.45em] text-[#9b1c1c]">
+          <p className="flex items-start gap-[0.35em]">
+            <OctagonAlert className="mt-[0.15em] size-[1em] shrink-0" aria-hidden="true" />
+            <span><span className="font-semibold">{t("Blocked:")}</span> {task.blockedReason}</span>
+          </p>
+          <button type="button" disabled={busy} onClick={() => run(unblockTask(task.id))}
+            className="rounded-full bg-[#c81e1e] px-[0.8em] py-[0.25em] font-semibold text-white disabled:opacity-50">{t("Mark as unblocked")}</button>
+        </div>
       )}
       {task.returnComment && task.status !== "Done" && (
         <p className="rounded-[0.6em] bg-[#fff4e0] px-[0.6em] py-[0.4em] text-[#8a5300]">{t("You asked:")} {task.returnComment}</p>

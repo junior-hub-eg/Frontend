@@ -94,7 +94,34 @@ export interface SquadTask {
   evidenceImageUrl?: string | null;
   /** What the monitor asked for when they returned the task. */
   returnComment?: string | null;
+  /** The assignee pressed Blocked with this reason (phase D); null when not blocked. */
+  blockedReason?: string | null;
+  blockedUtc?: string | null;
 }
+
+/** Marks an own task blocked; the monitor is told (phase D). */
+export const blockTask = (taskId: string, reason: string) => api.post(`/api/v1/interns/tasks/${taskId}/block`, { reason });
+export const unblockTask = (taskId: string) => api.delete(`/api/v1/interns/tasks/${taskId}/block`);
+
+/** A leave request (phase D): the monitor answers; approved, the open deadlines move later by its length. */
+export interface LeaveRequest {
+  id: string;
+  squadId: string;
+  squadName: string;
+  studentId: string;
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+  decisionNote: string | null;
+  decidedUtc: string | null;
+  createdUtc: string;
+}
+export const getMyLeave = () => api.get<LeaveRequest[]>("/api/v1/interns/leave");
+export const askLeave = (body: { startDate: string; endDate: string; reason: string }) => api.post<LeaveRequest>("/api/v1/interns/leave", body);
+export const cancelLeave = (id: string) => api.delete(`/api/v1/interns/leave/${id}`);
 
 /** Sends an own task to Review with the link to the work and a screenshot (1 Dec 2026). */
 export function sendTaskEvidence(taskId: string, url: string, screenshot: File) {
