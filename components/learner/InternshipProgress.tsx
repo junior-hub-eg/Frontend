@@ -35,6 +35,7 @@ import {
 import { mentorAvatar } from "@/lib/avatars";
 import { avatarFor, memberIndex, ROLE_TITLE, ROLE_TAG, useInterns } from "./interns-data";
 import { LinkChips, MyAccountsEditor } from "./work-links";
+import { WorkActivityCard } from "./work-activity";
 import { ProjectSubmitCard } from "./ProjectSubmitCard";
 import { useT } from "@/lib/i18n/client";
 import { currentLocale, tk } from "@/lib/i18n/translate";
@@ -687,6 +688,7 @@ export default function InternshipProgress() {
             <SprintCard sprint={sprint} />
             <ProjectSubmitCard />
             <ProjectLinks />
+            <WorkActivityCard className={solid} />
             <TaskBoard board={board} members={memberIndex(squad)} onMove={handleMove} message={moveError} />
           </div>
 

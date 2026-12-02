@@ -204,6 +204,30 @@ export interface StudentAccounts {
   githubUsername: string | null;
   figmaEmail: string | null;
 }
+/** What GitHub and Figma reported on the squad's project (phase C, 2 Dec 2026). */
+export type WorkActivityKind = "Commit" | "PullRequestOpened" | "PullRequestMerged" | "FigmaVersion" | "FigmaComment";
+export interface WorkActivity {
+  id: string;
+  source: "GitHub" | "Figma";
+  kind: WorkActivityKind;
+  title: string;
+  url: string | null;
+  actor: string | null;
+  studentId: string | null;
+  studentName: string | null;
+  xpAwarded: number;
+  occurredUtc: string;
+  createdUtc: string;
+}
+export interface SquadWorkActivity {
+  squadId: string;
+  items: WorkActivity[];
+  /** Your XP today from commits, merged pull requests and Figma versions. */
+  xpToday: number | null;
+  /** The most such XP a day; null when there is no daily limit. */
+  xpDailyMax: number | null;
+}
+export const getSquadActivity = () => api.get<SquadWorkActivity>("/api/v1/interns/squad/activity");
 export const getMyAccounts = () => api.get<StudentAccounts>("/api/v1/student/accounts");
 /** An empty value removes it. A new GitHub username sends the repository invites at once. */
 export const saveMyAccounts = (body: { githubUsername: string; figmaEmail: string }) => api.put<StudentAccounts>("/api/v1/student/accounts", body);
