@@ -42,6 +42,7 @@ import { WorkActivityCard } from "./work-activity";
 import { LeaveCard } from "./leave-requests";
 import { ProjectSubmitCard } from "./ProjectSubmitCard";
 import { DemoVideoCard, PeerReviewCard } from "./submission-extras";
+import { ProjectClockCard } from "./project-clock-card";
 import { useT } from "@/lib/i18n/client";
 import { currentLocale, tk } from "@/lib/i18n/translate";
 import RedirectToSquad, { SQUAD_PAGE } from "./RedirectToSquad";
@@ -777,6 +778,7 @@ export default function InternshipProgress() {
               }}
             />
             <SprintCard sprint={sprint} />
+            <ProjectClockCard className={solid} />
             <ProjectSubmitCard />
             <DemoVideoCard className={solid} />
             <PeerReviewCard className={solid} />

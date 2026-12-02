@@ -451,3 +451,97 @@ export interface Portfolio {
 
 /** Anyone with the link; 404 when the portfolio is not public. */
 export const getPublicPortfolio = (slug: string) => api.get<Portfolio>(`/api/v1/portfolio/${encodeURIComponent(slug)}`);
+
+/* Phase F (3 Dec 2026): the project clock, a ring split into the project's sprints that fills as each sprint completes. */
+
+export interface ClockSprint {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: "Planned" | "Active" | "Closed";
+  /** Tasks done of the sprint's tasks, in percent: how full its segment is. */
+  progress: number;
+  tasksDone: number;
+  tasksTotal: number;
+  pointsDone: number;
+  pointsTotal: number;
+}
+
+export interface ProjectClock {
+  squadId: string;
+  squadName: string;
+  projectTitle: string;
+  status: ProjectStatusName;
+  completedUtc: string | null;
+  progress: number;
+  sprints: ClockSprint[];
+}
+
+export type ProjectStatusName = "InProgress" | "InReview" | "Completed";
+
+export interface SprintTask {
+  id: string;
+  title: string;
+  status: "ToDo" | "InProgress" | "Review" | "Done";
+  storyPoints: number;
+  dueDate: string | null;
+  completedUtc: string | null;
+  late: boolean;
+  extended: boolean;
+  returned: number;
+  evidenceUrl: string | null;
+}
+
+export interface MemberSprint {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  tasksDone: number;
+  tasksTotal: number;
+  pointsDone: number;
+  late: number;
+  extended: number;
+  returned: number;
+  commits: number;
+  pullRequests: number;
+  figmaVersions: number;
+  xp: number;
+  /** The monitor's score from 1 to 5, on the last sprint; a student sees only their own, when shared. */
+  mentorScore: number | null;
+  tasks: SprintTask[];
+}
+
+export interface SprintReview {
+  round: number;
+  decision: "Approved" | "ChangesRequested";
+  feedback: string;
+  createdUtc: string;
+  averageScore: number | null;
+}
+
+export interface SprintReport extends Omit<ClockSprint, "id"> {
+  squadId: string;
+  squadName: string;
+  sprintId: string;
+  delays: number;
+  members: MemberSprint[];
+  reviews: SprintReview[];
+}
+
+/** A project the student is or was in; finished ones stay viewable. */
+export interface MyProject {
+  squadId: string;
+  squadName: string;
+  projectTitle: string;
+  level: string;
+  status: ProjectStatusName;
+  isCurrent: boolean;
+  joinedUtc: string;
+  completedUtc: string | null;
+}
+
+export const getMyProjects = () => api.get<MyProject[]>("/api/v1/interns/projects");
+export const getMyClock = (squadId: string) => api.get<ProjectClock>(`/api/v1/interns/squads/${squadId}/clock`);
+export const getMySprint = (squadId: string, sprintId: string) => api.get<SprintReport>(`/api/v1/interns/squads/${squadId}/sprints/${sprintId}`);

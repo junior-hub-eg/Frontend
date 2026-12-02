@@ -1,6 +1,6 @@
 /** Mentor accounts monitoring their squads (backend MonitorController, decision of 21 Oct 2026). */
 import { api } from "@/lib/api-client";
-import type { ProjectStatus, WorkLinkKind } from "@/lib/interns-api";
+import type { ProjectClock, ProjectStatus, SprintReport, WorkLinkKind } from "@/lib/interns-api";
 import type { MentorProfile } from "@/lib/mentorship-api";
 
 export interface MonitoredMember {
@@ -710,3 +710,8 @@ export interface SubmissionExtras {
 
 /** The squad's demo video and its anonymous peer evaluations. */
 export const getSubmissionExtras = (squadId: string) => api.get<SubmissionExtras>(`/api/v1/monitor/squads/${squadId}/submission`);
+
+/** The project clock and one sprint's report, for the squad's monitor (phase F). */
+export const getSquadClock = (squadId: string) => api.get<ProjectClock>(`/api/v1/monitor/squads/${squadId}/clock`);
+export const getSquadSprint = (squadId: string, sprintId: string) =>
+  api.get<SprintReport>(`/api/v1/monitor/squads/${squadId}/sprints/${sprintId}`);
