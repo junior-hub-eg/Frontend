@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Card, MentorAvatar, Pill, RolePill, SecondaryButton, SelectPill, useRelative, type Tone } from "../mentor-area-ui";
 import { AddSquadStudents } from "./AddSquadStudents";
 import { AddTaskDialog, TaskCardExtras } from "./board-actions";
+import { ImportTasksDialog } from "./task-import";
 import { EditTaskDialog, RemoveMemberDialog, UseCasesCard } from "./squad-control";
 
 const day = (iso: string, intl: string) => new Date(iso).toLocaleDateString(intl, { month: "short", day: "numeric" });
@@ -244,6 +245,7 @@ const COLUMNS: { status: BoardTask["status"]; label: string; dot: string }[] = [
 export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged: () => void }) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<BoardTask | null>(null);
   const active = detail.sprints.find((s) => s.status === "Active") ?? detail.sprints[detail.sprints.length - 1];
   const [sprintId, setSprintId] = useState(active?.id ?? "");
@@ -266,6 +268,12 @@ export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged
             <button type="button" onClick={() => setAdding(true)}
               className="rounded-full bg-[#1b2d54] px-[1em] py-[0.4em] text-[0.8em] font-semibold text-white hover:bg-[#14365a]">
               + {t("Add task")}
+            </button>
+          )}
+          {sprint?.status === "Active" && (
+            <button type="button" onClick={() => setImporting(true)}
+              className="rounded-full border border-[#1b2d54] px-[1em] py-[0.4em] text-[0.8em] font-semibold text-[#1b2d54] hover:bg-[#f4f7fa]">
+              {t("Import from sheet")}
             </button>
           )}
           <SelectPill label={t("Role")} value={role} onChange={setRole} options={[{ value: "all", label: t("All roles") }, ...roles.map((r) => ({ value: r, label: t(r === "UIUX" ? "UI/UX" : r) }))]} />
@@ -309,6 +317,10 @@ export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged
       {editing && (
         <EditTaskDialog detail={detail} task={editing} onClose={() => setEditing(null)}
           onDone={() => { setEditing(null); onChanged(); }} />
+      )}
+      {importing && (
+        <ImportTasksDialog detail={detail} sprintEnd={sprint?.endDate} onClose={() => setImporting(false)}
+          onDone={() => { setImporting(false); onChanged(); }} />
       )}
       {adding && (
         <AddTaskDialog detail={detail} sprintEnd={sprint?.endDate} onClose={() => setAdding(false)}
