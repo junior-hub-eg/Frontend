@@ -715,3 +715,80 @@ export const getSubmissionExtras = (squadId: string) => api.get<SubmissionExtras
 export const getSquadClock = (squadId: string) => api.get<ProjectClock>(`/api/v1/monitor/squads/${squadId}/clock`);
 export const getSquadSprint = (squadId: string, sprintId: string) =>
   api.get<SprintReport>(`/api/v1/monitor/squads/${squadId}/sprints/${sprintId}`);
+
+// ---------- The mentor's control of their own squads (3 Dec 2026, like the admin's) ----------
+
+export type SquadRoleName = "Frontend" | "Backend" | "UIUX" | "AI" | "Testing" | "Data" | "Mobile" | "Gaming";
+
+export interface SquadUseCase {
+  id: string;
+  title: string;
+  actor: string;
+  description: string;
+  preconditions: string;
+  mainFlow: string;
+  acceptanceCriteria: string;
+  role: SquadRoleName | null;
+  sortOrder: number;
+}
+
+export interface UseCaseInput {
+  title: string;
+  actor: string;
+  description: string;
+  preconditions?: string;
+  mainFlow?: string;
+  acceptanceCriteria?: string;
+  role?: SquadRoleName | null;
+}
+
+/** The squad as the admin sees it; the mentor's edit forms use its use cases. */
+export interface SquadFull {
+  id: string;
+  name: string;
+  projectTitle: string;
+  projectDescription: string;
+  useCases: SquadUseCase[];
+}
+
+export type ProjectLinkKind = "GitHub" | "Figma" | "LiveSite" | "Api" | "Demo" | "TestReport" | "Standup" | "Grooming" | "Other";
+export type ProjectLinkAccess = "None" | "Pending" | "Invited" | "Granted" | "ReadOnly" | "Failed";
+
+export interface ProjectLinks {
+  squadId: string;
+  squadName: string;
+  projectStatus: string;
+  members: {
+    studentId: string;
+    fullName: string;
+    photoUrl: string | null;
+    role: string;
+    current: boolean;
+    githubUsername: string | null;
+    figmaEmail: string | null;
+    links: { id: string; kind: ProjectLinkKind; url: string; access: ProjectLinkAccess; accessNote: string | null }[];
+  }[];
+}
+
+export const getSquadFull = (squadId: string) => api.get<SquadFull>(`/api/v1/monitor/squads/${squadId}/full`);
+export const updateSquadProject = (squadId: string, body: { name?: string; projectTitle?: string; projectDescription?: string }) =>
+  api.put<unknown>(`/api/v1/monitor/squads/${squadId}/project`, body);
+export const addUseCase = (squadId: string, body: UseCaseInput) => api.post<SquadUseCase>(`/api/v1/monitor/squads/${squadId}/use-cases`, body);
+export const updateUseCase = (id: string, body: UseCaseInput) => api.put<SquadUseCase>(`/api/v1/monitor/use-cases/${id}`, body);
+export const deleteUseCase = (id: string) => api.delete<void>(`/api/v1/monitor/use-cases/${id}`);
+export const updateMonitorTask = (
+  id: string,
+  body: { title?: string; description?: string; assigneeStudentId?: string; storyPoints?: number; dueDate?: string },
+) => api.put<unknown>(`/api/v1/monitor/tasks/${id}`, body);
+export const deleteMonitorTask = (id: string) => api.delete<void>(`/api/v1/monitor/tasks/${id}`);
+export const completeSquadSprint = (squadId: string) => api.post<unknown>(`/api/v1/monitor/squads/${squadId}/sprints/complete`);
+export const updateSquadSprint = (id: string, body: { name?: string; startDate?: string; endDate?: string }) =>
+  api.put<unknown>(`/api/v1/monitor/sprints/${id}`, body);
+export const getProjectLinks = (squadId: string) => api.get<ProjectLinks>(`/api/v1/monitor/squads/${squadId}/links`);
+export const saveProjectLinks = (squadId: string, links: { studentId: string; kind: ProjectLinkKind; url: string }[]) =>
+  api.put<ProjectLinks>(`/api/v1/monitor/squads/${squadId}/links`, { links });
+export const syncProjectLinks = (squadId: string) => api.post<ProjectLinks>(`/api/v1/monitor/squads/${squadId}/links/sync`);
+export const markProjectLinkAccess = (linkId: string, granted: boolean) =>
+  api.put<ProjectLinks>(`/api/v1/monitor/links/${linkId}/access`, { granted });
+export const removeSquadStudent = (squadId: string, studentId: string) =>
+  api.delete<unknown>(`/api/v1/monitor/squads/${squadId}/students/${studentId}`);
