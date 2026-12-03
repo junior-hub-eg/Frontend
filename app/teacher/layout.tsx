@@ -29,6 +29,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { ChatButton } from "@/components/chat/ChatButton";
+import { TeacherTour } from "@/components/teacher/TeacherTour";
 import { PageGate, useClosedPages } from "@/lib/permissions";
 
 const poppins = Poppins({
@@ -156,6 +157,7 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
                   key={href}
                   href={href as Route}
                   title={t(label)}
+                  data-tour={`nav:${href}`}
                   onClick={closeMobile}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -222,18 +224,23 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
             </kbd>
           </form>
 
-          <LanguageSwitcher className="h-[2.8em] gap-[0.5em] rounded-full border border-white/70 bg-white/55 px-[1em] text-[0.95em] font-medium text-[#14365a] backdrop-blur" />
+          <div data-tour="language" className="flex">
+            <LanguageSwitcher className="h-[2.8em] gap-[0.5em] rounded-full border border-white/70 bg-white/55 px-[1em] text-[0.95em] font-medium text-[#14365a] backdrop-blur" />
+          </div>
 
           {/* me-[1.6em] moves the bell and the teacher name a bit away from the screen edge (both languages) */}
           <div className="ms-auto flex items-center gap-[1.2em] me-[1.6em]">
             {!closed.has("Messages") && <ChatButton />}
-            <NotificationBell home="/teacher" />
+            <div data-tour="notifications" className="flex">
+              <NotificationBell home="/teacher" />
+            </div>
 
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-expanded={menuOpen}
+                data-tour="profile"
                 className="flex h-[2.8em] items-center gap-[0.7em] rounded-full border border-white/70 bg-white/55 ps-[0.3em] pe-[1em] text-[0.95em] font-medium text-[#14365a] backdrop-blur"
               >
                 <span
@@ -278,6 +285,8 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
           </PageGate>
         </main>
       </div>
+      {/* The first-visit tour, on the dashboard. */}
+      <TeacherTour enabled={pathname === "/teacher/dashboard"} storageKey={user?.email ?? "local"} />
     </div>
   );
 }
