@@ -53,4 +53,5 @@ export const tour: Record<string, string> = {
   "Your profile and account settings.": "ملفك الشخصي وإعدادات حسابك.",
   "New submissions, messages and reminders show up here.": "التسليمات والرسائل والتذكيرات الجديدة بتظهر هنا.",
   "Your classes are waiting. You can find everything from the sidebar.": "فصولك مستنياك. هتلاقي كل حاجة من القائمة الجانبية.",
+  "Replay tour": "إعادة الجولة",
 };
