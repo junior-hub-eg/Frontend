@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Poppins } from "next/font/google";
 import { AlignLeft, Award, Check, ChevronDown, LoaderCircle, Search, X } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
@@ -17,6 +17,7 @@ import { LEARNER_PAGES } from "./learner-nav";
 import { ChatButton } from "@/components/chat/ChatButton";
 import { AssistantButton } from "./AssistantChat";
 import { LearnerSidebar } from "./learner-sidebar";
+import { replayTour } from "@/components/shared/SiteTour";
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
@@ -56,6 +57,7 @@ export function LearnerShell({
 }: LearnerShellProps) {
   const { t, dir } = useI18n();
   const pathname = usePathname();
+  const router = useRouter();
   const closed = useClosedPages();
   const current = activeHref ?? pathname;
   const [collapsed, setCollapsed] = useState(false); // desktop: icons only
@@ -186,6 +188,17 @@ export function LearnerShell({
                       {t("Change avatar")}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      replayTour();
+                      router.push("/learner/dashboard");
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-start text-xs text-[#14365a] hover:bg-slate-100"
+                  >
+                    {t("Replay tour")}
+                  </button>
                   {onLogout && (
                     <button
                       type="button"

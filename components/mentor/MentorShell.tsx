@@ -20,6 +20,7 @@ import {
   Search,
   UserRound,
   UserRoundCog,
+  RotateCcw,
   Users,
   MessageCircle,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { getNotifications, getUnreadNotificationCount, markNotificationRead, not
 import { MentorAvatar } from "./mentor-area-ui";
 import { ChatButton } from "@/components/chat/ChatButton";
 import { MentorTour } from "./MentorTour";
+import { replayTour } from "@/components/shared/SiteTour";
 
 const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true" && process.env.NODE_ENV !== "production";
 const noopSubscribe = () => () => {};
@@ -295,6 +297,18 @@ export function MentorShell({ children }: { children: ReactNode }) {
                     <Link role="menuitem" href={"/mentor/profile" as Route} className="flex items-center gap-[0.6em] px-[1.1em] py-[0.75em] font-semibold text-[#14365a] hover:bg-[#eef4fa]">
                       <UserRoundCog className="size-[1.1em]" /> {t("Profile & settings")}
                     </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        replayTour();
+                        router.push("/mentor/dashboard" as Route);
+                      }}
+                      className="flex w-full items-center gap-[0.6em] px-[1.1em] py-[0.75em] text-start font-semibold text-[#14365a] hover:bg-[#eef4fa]"
+                    >
+                      <RotateCcw className="size-[1.1em]" /> {t("Replay tour")}
+                    </button>
                     <button
                       type="button"
                       role="menuitem"

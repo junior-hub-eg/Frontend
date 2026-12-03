@@ -30,6 +30,7 @@ import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import { ChatButton } from "@/components/chat/ChatButton";
 import { TeacherTour } from "@/components/teacher/TeacherTour";
+import { replayTour } from "@/components/shared/SiteTour";
 import { PageGate, useClosedPages } from "@/lib/permissions";
 
 const poppins = Poppins({
@@ -260,6 +261,17 @@ export default function TeacherLayout({ children }: { children: ReactNode }) {
                       {user.email}
                     </p>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      replayTour();
+                      router.push("/teacher/dashboard" as Route);
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-start text-xs text-[#14365a] hover:bg-slate-100"
+                  >
+                    {t("Replay tour")}
+                  </button>
                   <button
                     type="button"
                     onClick={handleLogout}
