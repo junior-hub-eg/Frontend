@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { AlertTriangle, Check, ClipboardCheck, ExternalLink, Info, LoaderCircle, RefreshCw, UserPlus, UserRound } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCheck, ExternalLink, Info, LoaderCircle, Pencil, RefreshCw, UserMinus, UserPlus, UserRound } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/client";
 import {
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Card, MentorAvatar, Pill, RolePill, SecondaryButton, SelectPill, useRelative, type Tone } from "../mentor-area-ui";
 import { AddSquadStudents } from "./AddSquadStudents";
 import { AddTaskDialog, TaskCardExtras } from "./board-actions";
+import { EditTaskDialog, RemoveMemberDialog, UseCasesCard } from "./squad-control";
 
 const day = (iso: string, intl: string) => new Date(iso).toLocaleDateString(intl, { month: "short", day: "numeric" });
 
@@ -76,6 +77,7 @@ export function MembersTab({ detail, onChanged }: { detail: SquadDetail; onChang
   const { t, intl } = useI18n();
   const rel = useRelative();
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<{ studentId: string; fullName: string } | null>(null);
   const canAdd = detail.squad.isCurrent && detail.squad.state !== "Completed";
   return (
     <div>
@@ -127,10 +129,19 @@ export function MembersTab({ detail, onChanged }: { detail: SquadDetail; onChang
                   )}
                 </td>
                 <td>
-                  <Link href={`/mentor/students/${m.studentId}` as Route} aria-label={t("Open {name}'s page", { name: m.fullName })}
-                    className="grid size-[2em] place-items-center rounded-[0.6em] border border-[#d6dde6] text-[#1b2d54] hover:bg-[#f7f9fc]">
-                    <UserRound className="size-[1em]" />
-                  </Link>
+                  <span className="flex gap-[0.4em]">
+                    <Link href={`/mentor/students/${m.studentId}` as Route} aria-label={t("Open {name}'s page", { name: m.fullName })}
+                      className="grid size-[2em] place-items-center rounded-[0.6em] border border-[#d6dde6] text-[#1b2d54] hover:bg-[#f7f9fc]">
+                      <UserRound className="size-[1em]" />
+                    </Link>
+                    {canAdd && (
+                      <button type="button" onClick={() => setRemoving(m)} aria-label={t("Remove {name} from the squad", { name: m.fullName })}
+                        title={t("Remove from squad")}
+                        className="grid size-[2em] place-items-center rounded-[0.6em] border border-[#f3c4c4] text-[#c81e1e] hover:bg-[#fdecec]">
+                        <UserMinus className="size-[1em]" />
+                      </button>
+                    )}
+                  </span>
                 </td>
               </tr>
             );
@@ -138,6 +149,10 @@ export function MembersTab({ detail, onChanged }: { detail: SquadDetail; onChang
         </tbody>
       </table>
     </div>
+    {removing && (
+      <RemoveMemberDialog squadId={detail.squad.id} member={removing} onClose={() => setRemoving(null)}
+        onDone={() => { setRemoving(null); onChanged?.(); }} />
+    )}
     </div>
   );
 }
@@ -180,6 +195,7 @@ export function ProjectTab({ detail }: { detail: SquadDetail }) {
             </div>
           </section>
         )}
+        <UseCasesCard squadId={detail.squad.id} locked={!detail.squad.isCurrent || detail.squad.state === "Completed"} />
         {detail.deliverables.length > 0 && (
           <section>
             <h3 className="font-bold text-[#1b2d54]">{t("Deliverables")}</h3>
@@ -228,6 +244,7 @@ const COLUMNS: { status: BoardTask["status"]; label: string; dot: string }[] = [
 export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged: () => void }) {
   const { t } = useI18n();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<BoardTask | null>(null);
   const active = detail.sprints.find((s) => s.status === "Active") ?? detail.sprints[detail.sprints.length - 1];
   const [sprintId, setSprintId] = useState(active?.id ?? "");
   const [role, setRole] = useState("all");
@@ -267,7 +284,15 @@ export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged
               <ul className="space-y-[0.7em]">
                 {col.map((task) => (
                   <li key={task.id} className="rounded-[0.9em] bg-white p-[0.9em] shadow-[0_2px_8px_rgba(20,54,90,0.06)]">
-                    <p className="text-[0.85em] font-semibold text-[#1b2d54]">{task.title}</p>
+                    <div className="flex items-start gap-[0.4em]">
+                      <p className="min-w-0 flex-1 text-[0.85em] font-semibold text-[#1b2d54]">{task.title}</p>
+                      {task.status !== "Done" && detail.squad.isCurrent && (
+                        <button type="button" onClick={() => setEditing(task)} aria-label={t("Edit task")} title={t("Edit task")}
+                          className="grid size-[1.8em] shrink-0 place-items-center rounded-[0.5em] text-[#64748b] hover:bg-[#f4f7fa] hover:text-[#1b2d54]">
+                          <Pencil className="size-[0.9em]" />
+                        </button>
+                      )}
+                    </div>
                     <div className="mt-[0.7em] flex items-center gap-[0.5em]">
                       {task.role && <RolePill role={task.role} />}
                       <span className="rounded-full bg-[#eef1f5] px-[0.6em] py-[0.15em] text-[0.72em] text-[#475467]">{t("{n} pts", { n: task.storyPoints })}</span>
@@ -281,6 +306,10 @@ export function BoardTab({ detail, onChanged }: { detail: SquadDetail; onChanged
           );
         })}
       </div>
+      {editing && (
+        <EditTaskDialog detail={detail} task={editing} onClose={() => setEditing(null)}
+          onDone={() => { setEditing(null); onChanged(); }} />
+      )}
       {adding && (
         <AddTaskDialog detail={detail} sprintEnd={sprint?.endDate} onClose={() => setAdding(false)}
           onDone={() => { setAdding(false); onChanged(); }} />

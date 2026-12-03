@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
-import { ArrowLeft, ArrowRight, CalendarClock, ClipboardCheck, Clock, Flag, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, CalendarRange, ClipboardCheck, Clock, Flag, FlagTriangleRight, MessageSquare, Settings } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/client";
 import {
@@ -21,6 +21,7 @@ import { SubmissionCard } from "./submission-card";
 import { ProjectClock } from "@/components/shared/project-clock";
 import { SquadIcon, useSquadText } from "./squad-parts";
 import { BoardTab, ChatTab, LinksTab, MembersTab, ProjectTab, ReviewsTab, SprintTimeline } from "./squad-tabs";
+import { CompleteSprintDialog, EditSprintDialog, EditSquadDialog, ProjectLinksCard } from "./squad-control";
 
 export type Tab = "members" | "project" | "board" | "links" | "reviews" | "chat";
 const TABS: Tab[] = ["members", "project", "board", "links", "reviews", "chat"];
@@ -31,7 +32,7 @@ export default function SquadDetail({ id }: { id: string }) {
   const params = useSearchParams();
   const initial = params.get("tab") as Tab | null;
   const [tab, setTab] = useState<Tab>(initial && TABS.includes(initial) ? initial : "members");
-  const [dialog, setDialog] = useState<"late" | "date" | "report" | null>(null);
+  const [dialog, setDialog] = useState<"late" | "date" | "report" | "squad" | "sprint" | "complete" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { data, error, loading, reload, setData } = useApi(() => getMentorSquadDetail(id), [id]);
 
@@ -68,6 +69,7 @@ export default function SquadDetail({ id }: { id: string }) {
 
   const s = data.squad;
   const done = !s.isCurrent;
+  const hasActiveSprint = data.sprints.some((x) => x.status === "Active");
   return (
     <MentorPage title={s.name} subtitle={<Crumb project={s.projectTitle} />}>
       <Card>
@@ -97,6 +99,13 @@ export default function SquadDetail({ id }: { id: string }) {
           <SecondaryButton disabled={done || !!data.pendingDateChange} onClick={() => setDialog("date")}><CalendarClock className="size-[1.1em]" /> {t("Propose date change")}</SecondaryButton>
           <SecondaryButton danger onClick={() => setDialog("report")}><Flag className="size-[1.1em]" /> {t("Report to Admin")}</SecondaryButton>
         </div>
+        {!done && (
+          <div className="mt-[0.6em] flex flex-wrap gap-[0.6em]">
+            <SecondaryButton onClick={() => setDialog("squad")}><Settings className="size-[1.1em]" /> {t("Edit squad")}</SecondaryButton>
+            <SecondaryButton disabled={!hasActiveSprint} onClick={() => setDialog("sprint")}><CalendarRange className="size-[1.1em]" /> {t("Edit sprint")}</SecondaryButton>
+            <SecondaryButton disabled={!hasActiveSprint} onClick={() => setDialog("complete")}><FlagTriangleRight className="size-[1.1em]" /> {t("Complete sprint")}</SecondaryButton>
+          </div>
+        )}
         <AtRiskBanner squad={s} />
         {notice && <p role="status" className="mt-[1em] rounded-[0.8em] bg-[#e3f6ea] px-[1em] py-[0.6em] text-[0.85em] text-[#167a3e]">{notice}</p>}
       </Card>
@@ -113,7 +122,12 @@ export default function SquadDetail({ id }: { id: string }) {
           {tab === "members" && <MembersTab detail={data} onChanged={reload} />}
           {tab === "project" && <ProjectTab detail={data} />}
           {tab === "board" && <BoardTab detail={data} onChanged={reload} />}
-          {tab === "links" && <LinksTab detail={data} onLinks={(links) => setData({ ...data, links })} />}
+          {tab === "links" && (
+            <div className="space-y-[1.2em]">
+              {!done && <ProjectLinksCard squadId={s.id} />}
+              <LinksTab detail={data} onLinks={(links) => setData({ ...data, links })} />
+            </div>
+          )}
           {tab === "reviews" && <ReviewsTab detail={data} />}
           {tab === "chat" && <ChatTab detail={data} />}
         </div>
@@ -129,6 +143,9 @@ export default function SquadDetail({ id }: { id: string }) {
 
       {dialog === "late" && <LateDialog id={id} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); reload(); }} />}
       {dialog === "date" && <DateDialog detail={data} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); reload(); }} />}
+      {dialog === "squad" && <EditSquadDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
+      {dialog === "sprint" && <EditSprintDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
+      {dialog === "complete" && <CompleteSprintDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       {dialog === "report" && <ReportDialog detail={data} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); }} />}
     </MentorPage>
   );
