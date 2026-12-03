@@ -71,6 +71,10 @@ const COLUMN_STYLE: Record<TaskStatus, { title: string; bg: string; dot: string;
 
 const ORDER: TaskStatus[] = ["ToDo", "InProgress", "Review", "Done"];
 
+/** The board's columns: the task statuses, plus Blocked (3 Dec 2026), which holds blocked tasks whatever their status. */
+type BoardColumn = TaskStatus | "Blocked";
+const BLOCKED_STYLE = { title: tk("Blocked"), bg: "#fbe3e3", dot: "#d64545", add: "#d64545" };
+
 const SQUAD_COLORS = ["#b07fd6", "#3b9cf5", "#52d6b0", "#7fe8d6", "#3b9cf5", "#a31818", "#f9a8b8"];
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -484,17 +488,64 @@ function TaskBoard({
   message: string | null;
 }) {
   const t = useT();
-  const [over, setOver] = useState<TaskStatus | null>(null);
-  const columns = (board?.columns ?? ORDER.map((status) => ({ status, tasks: [] as SquadTask[] }))).filter(
+  const [over, setOver] = useState<BoardColumn | null>(null);
+  // The task dropped on Blocked, waiting for its reason.
+  const [toBlock, setToBlock] = useState<SquadTask | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
+  const statusColumns = (board?.columns ?? ORDER.map((status) => ({ status, tasks: [] as SquadTask[] }))).filter(
     (c) => BOARD_COLUMNS.includes(c.status) || c.tasks.length > 0,
   );
-  const allTasks = columns.flatMap((c) => c.tasks);
+  const allTasks = statusColumns.flatMap((c) => c.tasks);
+  // 3 Dec 2026: a blocked task sits in its own Blocked column (after In Progress) until the block is cleared.
+  const isBlocked = (task: SquadTask) => !!task.blockedReason && task.status !== "Done" && task.status !== "Review";
+  const blocked = allTasks.filter(isBlocked);
+  const columns: { key: BoardColumn; tasks: SquadTask[] }[] = statusColumns.flatMap((c) => {
+    const own = { key: c.status as BoardColumn, tasks: c.tasks.filter((task) => !isBlocked(task)) };
+    return c.status === "InProgress" ? [own, { key: "Blocked" as const, tasks: blocked }] : [own];
+  });
+  if (!columns.some((c) => c.key === "Blocked")) columns.splice(Math.min(1, columns.length), 0, { key: "Blocked", tasks: blocked });
 
-  function drop(e: DragEvent, status: TaskStatus) {
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setBlockError(null);
+    try {
+      await action();
+      onChanged();
+      return true;
+    } catch (err) {
+      setBlockError(errorMessage(err, "We couldn't save this. Please try again."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function drop(e: DragEvent, column: BoardColumn) {
     e.preventDefault();
     setOver(null);
     const task = allTasks.find((x) => x.id === e.dataTransfer.getData("text/plain"));
-    if (task && task.status !== status) onMove(task, status);
+    if (!task) return;
+    if (column === "Blocked") {
+      if (isBlocked(task)) return;
+      if (!task.isMine || task.isLate || (task.status !== "ToDo" && task.status !== "InProgress")) {
+        setBlockError(t("Only your own open task can be blocked."));
+        return;
+      }
+      setReason("");
+      setBlockError(null);
+      setToBlock(task);
+      return;
+    }
+    if (isBlocked(task)) {
+      // Out of Blocked: the block is cleared, then the task moves on if it goes to another column.
+      void run(() => unblockTask(task.id)).then((ok) => {
+        if (ok && task.status !== column) onMove(task, column);
+      });
+      return;
+    }
+    if (task.status !== column) onMove(task, column);
   }
 
   return (
@@ -527,17 +578,17 @@ function TaskBoard({
 
       <div className="flex gap-[1em] overflow-x-auto pb-[0.4em]">
         {columns.map((col) => {
-          const style = COLUMN_STYLE[col.status];
+          const style = col.key === "Blocked" ? BLOCKED_STYLE : COLUMN_STYLE[col.key];
           return (
             <div
-              key={col.status}
+              key={col.key}
               onDragOver={(e) => {
                 e.preventDefault();
-                setOver(col.status);
+                setOver(col.key);
               }}
-              onDragLeave={() => setOver((o) => (o === col.status ? null : o))}
-              onDrop={(e) => drop(e, col.status)}
-              className={`w-[17em] shrink-0 rounded-[1.1em] p-[0.8em] transition-shadow ${over === col.status ? "ring-2 ring-[#14365a]/40" : ""}`}
+              onDragLeave={() => setOver((o) => (o === col.key ? null : o))}
+              onDrop={(e) => drop(e, col.key)}
+              className={`w-[17em] shrink-0 rounded-[1.1em] p-[0.8em] transition-shadow ${over === col.key ? "ring-2 ring-[#14365a]/40" : ""}`}
               style={{ backgroundColor: style.bg }}
             >
               <div className="mb-[0.7em] flex items-center gap-[0.5em] text-[0.95em] font-bold text-[#14365a]">
@@ -547,6 +598,45 @@ function TaskBoard({
                   {col.tasks.length}
                 </span>
               </div>
+
+              {col.key === "Blocked" && toBlock && (
+                <form
+                  className="mb-[0.6em] grid gap-[0.3em] rounded-[0.9em] bg-white p-[0.7em] shadow-sm"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const task = toBlock;
+                    if (reason.trim())
+                      void run(() => blockTask(task.id, reason.trim())).then((ok) => {
+                        if (ok) setToBlock(null);
+                      });
+                  }}
+                >
+                  <p className="text-[0.8em] font-semibold text-[#14365a]">{toBlock.title}</p>
+                  <textarea
+                    value={reason}
+                    maxLength={500}
+                    rows={3}
+                    autoFocus
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={t("What stops you? Your monitor will see it.")}
+                    aria-label={t("What blocks this task")}
+                    className="w-full rounded-[0.5em] border border-[#14365a]/15 px-[0.5em] py-[0.3em] text-[0.75em] outline-none focus:ring-2 focus:ring-[#d64545]/30"
+                  />
+                  <div className="flex justify-end gap-[0.3em] text-[0.7em]">
+                    <button type="button" onClick={() => setToBlock(null)} className="rounded-[0.5em] px-[0.6em] py-[0.25em] font-semibold text-[#14365a]/70">
+                      {t("Cancel")}
+                    </button>
+                    <button type="submit" disabled={busy || !reason.trim()} className="rounded-[0.5em] bg-[#d64545] px-[0.7em] py-[0.25em] font-semibold text-white disabled:opacity-50">
+                      {t("Tell my monitor")}
+                    </button>
+                  </div>
+                </form>
+              )}
+              {col.key === "Blocked" && blockError && (
+                <p role="alert" className="mb-[0.6em] text-[0.7em] font-semibold text-[#b83232]">
+                  {blockError}
+                </p>
+              )}
 
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-[0.6em]">
                 {col.tasks.map((task) => (
@@ -560,11 +650,13 @@ function TaskBoard({
                 ))}
               </ul>
 
-              {col.tasks.length === 0 && (
+              {col.tasks.length === 0 && !(col.key === "Blocked" && toBlock) && (
                 <p className="py-[1em] text-center text-[0.75em] text-[#14365a]/55">
-                  {col.status === "ToDo"
+                  {col.key === "ToDo"
                     ? t("Your monitor adds your tasks here.")
-                    : col.status === "Done"
+                    : col.key === "Blocked"
+                      ? t("Waiting on something? Drag the task here and say what stops you.")
+                      : col.key === "Done"
                       ? t("Your monitor moves a task here after checking it.")
                       : t("Drag your tasks here")}
                 </p>
