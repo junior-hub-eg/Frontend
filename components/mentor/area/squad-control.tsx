@@ -5,7 +5,8 @@ import { ExternalLink, LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from "luc
 import { errorMessage } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/client";
 import {
-  addUseCase, completeSquadSprint, deleteMonitorTask, deleteUseCase, getProjectLinks, getSquadFull, markProjectLinkAccess, removeSquadStudent,
+  addUseCase, completeSquadSprint,
+  finishSquadProject, deleteMonitorTask, deleteUseCase, getProjectLinks, getSquadFull, markProjectLinkAccess, removeSquadStudent,
   saveProjectLinks, syncProjectLinks, updateMonitorTask, updateSquadProject, updateSquadSprint, updateUseCase,
   type BoardTask, type ProjectLinkKind, type ProjectLinks, type SquadDetail, type SquadRoleName, type SquadUseCase, type UseCaseInput,
 } from "@/lib/monitor-api";
@@ -95,6 +96,23 @@ export function CompleteSprintDialog({ detail, onClose, onDone }: { detail: Squa
           ? t("{sprint} closes today and the next sprint starts for 14 days. {n} open tasks move to it.", { sprint: sprint.name, n: open })
           : t("This squad has no active sprint yet.")}
       </p>
+      <ErrorLine err={err} />
+    </Dialog>
+  );
+}
+
+/** "Finish project" (3 Dec 2026): the squad is done early, so no new sprint; the project goes straight to review. */
+export function FinishProjectDialog({ detail, onClose, onDone }: { detail: SquadDetail; onClose: () => void; onDone: () => void }) {
+  const { t } = useI18n();
+  const { busy, err, run } = useSave();
+  const open = detail.board.filter((task) => task.status !== "Done").length;
+  return (
+    <Dialog title={t("Finish project")} onClose={onClose}
+      footer={<><SecondaryButton onClick={onClose}>{t("Cancel")}</SecondaryButton><PrimaryButton disabled={busy} onClick={() => run(() => finishSquadProject(detail.squad.id), onDone)}>{t("Finish project")}</PrimaryButton></>}>
+      <p className="text-[0.9em] text-[#475467]">
+        {t("No new sprint: the project goes straight to review, without waiting for each student to submit. Then approve it, or request changes if something is missing.")}
+      </p>
+      {open > 0 && <p className="text-[0.85em] font-medium text-[#b54708]">{t("{n} tasks are not done yet.", { n: open })}</p>}
       <ErrorLine err={err} />
     </Dialog>
   );
