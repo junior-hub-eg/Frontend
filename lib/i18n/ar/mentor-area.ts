@@ -731,4 +731,9 @@ export const mentorArea: Record<string, string> = {
   "The deadline has passed.": "الموعد النهائي مضى.",
   "No member of this squad has this name or e-mail.": "لا يوجد عضو في الفريق بهذا الاسم أو الإيميل.",
   "Write the deadline as 2026-12-10.": "اكتب الموعد بالشكل 2026-12-10.",
+  "Finish project": "إنهاء المشروع",
+  "No new sprint: the project goes straight to review, without waiting for each student to submit. Then approve it, or request changes if something is missing.":
+    "بدون سبرنت جديد: المشروع يروح للمراجعة على طول من غير ما يستنى كل طالب يسلّم. بعدها وافق عليه، أو اطلب تعديلات لو فيه حاجة ناقصة.",
+  "{n} tasks are not done yet.": "{n} مهام لم تنتهِ بعد.",
+  "The project is already in review.": "المشروع في المراجعة بالفعل.",
 };

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
-import { ArrowLeft, ArrowRight, CalendarClock, CalendarRange, ClipboardCheck, Clock, Flag, FlagTriangleRight, MessageSquare, Settings } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, CalendarRange, CheckCheck, ClipboardCheck, Clock, Flag, FlagTriangleRight, MessageSquare, Settings } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/client";
 import {
@@ -21,7 +21,7 @@ import { SubmissionCard } from "./submission-card";
 import { ProjectClock } from "@/components/shared/project-clock";
 import { SquadIcon, useSquadText } from "./squad-parts";
 import { BoardTab, ChatTab, LinksTab, MembersTab, ProjectTab, ReviewsTab, SprintTimeline } from "./squad-tabs";
-import { CompleteSprintDialog, EditSprintDialog, EditSquadDialog, ProjectLinksCard } from "./squad-control";
+import { CompleteSprintDialog, EditSprintDialog, EditSquadDialog, FinishProjectDialog, ProjectLinksCard } from "./squad-control";
 
 export type Tab = "members" | "project" | "board" | "links" | "reviews" | "chat";
 const TABS: Tab[] = ["members", "project", "board", "links", "reviews", "chat"];
@@ -32,7 +32,7 @@ export default function SquadDetail({ id }: { id: string }) {
   const params = useSearchParams();
   const initial = params.get("tab") as Tab | null;
   const [tab, setTab] = useState<Tab>(initial && TABS.includes(initial) ? initial : "members");
-  const [dialog, setDialog] = useState<"late" | "date" | "report" | "squad" | "sprint" | "complete" | null>(null);
+  const [dialog, setDialog] = useState<"late" | "date" | "report" | "squad" | "sprint" | "complete" | "finish" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { data, error, loading, reload, setData } = useApi(() => getMentorSquadDetail(id), [id]);
 
@@ -104,6 +104,10 @@ export default function SquadDetail({ id }: { id: string }) {
             <SecondaryButton onClick={() => setDialog("squad")}><Settings className="size-[1.1em]" /> {t("Edit squad")}</SecondaryButton>
             <SecondaryButton disabled={!hasActiveSprint} onClick={() => setDialog("sprint")}><CalendarRange className="size-[1.1em]" /> {t("Edit sprint")}</SecondaryButton>
             <SecondaryButton disabled={!hasActiveSprint} onClick={() => setDialog("complete")}><FlagTriangleRight className="size-[1.1em]" /> {t("Complete sprint")}</SecondaryButton>
+            <SecondaryButton disabled={s.state === "WaitingForReview"} onClick={() => setDialog("finish")}
+              title={s.state === "WaitingForReview" ? t("The project is already in review.") : undefined}>
+              <CheckCheck className="size-[1.1em]" /> {t("Finish project")}
+            </SecondaryButton>
           </div>
         )}
         <AtRiskBanner squad={s} />
@@ -145,6 +149,7 @@ export default function SquadDetail({ id }: { id: string }) {
       {dialog === "date" && <DateDialog detail={data} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); reload(); }} />}
       {dialog === "squad" && <EditSquadDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       {dialog === "sprint" && <EditSprintDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
+      {dialog === "finish" && <FinishProjectDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       {dialog === "complete" && <CompleteSprintDialog detail={data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       {dialog === "report" && <ReportDialog detail={data} onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); }} />}
     </MentorPage>

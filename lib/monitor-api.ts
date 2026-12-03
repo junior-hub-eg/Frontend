@@ -782,6 +782,8 @@ export const updateMonitorTask = (
 ) => api.put<unknown>(`/api/v1/monitor/tasks/${id}`, body);
 export const deleteMonitorTask = (id: string) => api.delete<void>(`/api/v1/monitor/tasks/${id}`);
 export const completeSquadSprint = (squadId: string) => api.post<unknown>(`/api/v1/monitor/squads/${squadId}/sprints/complete`);
+/** "Finish project" (3 Dec 2026): done early, no new sprint; the project goes straight to review. */
+export const finishSquadProject = (squadId: string) => api.post<unknown>(`/api/v1/monitor/squads/${squadId}/finish`);
 export const updateSquadSprint = (id: string, body: { name?: string; startDate?: string; endDate?: string }) =>
   api.put<unknown>(`/api/v1/monitor/sprints/${id}`, body);
 export const getProjectLinks = (squadId: string) => api.get<ProjectLinks>(`/api/v1/monitor/squads/${squadId}/links`);
