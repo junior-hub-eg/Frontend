@@ -1,6 +1,6 @@
 /** Mentor accounts monitoring their squads (backend MonitorController, decision of 21 Oct 2026). */
 import { api } from "@/lib/api-client";
-import type { ProjectStatus, WorkLinkKind } from "@/lib/interns-api";
+import type { ProjectClock, ProjectStatus, SprintReport, WorkLinkKind } from "@/lib/interns-api";
 import type { MentorProfile } from "@/lib/mentorship-api";
 
 export interface MonitoredMember {
@@ -176,7 +176,13 @@ export interface SquadRow {
   submittedCount: number;
   warnings: number;
   members: PersonRef[];
+  /** Set by the hourly watch while the squad is at risk (phase D). */
+  atRiskSinceUtc?: string | null;
+  /** BehindSchedule, LateTasks, BlockedTasks or InactiveMembers. */
+  riskReasons?: RiskReason[];
 }
+
+export type RiskReason = "BehindSchedule" | "LateTasks" | "BlockedTasks" | "InactiveMembers";
 
 export interface OverviewStats {
   squads: number;
@@ -282,7 +288,58 @@ export interface BoardTask {
   assigneeName: string | null;
   assigneePhotoUrl: string | null;
   role: string | null;
+  description?: string | null;
+  /** The deadline, YYYY-MM-DD (2 Dec 2026); daysLeft is negative once past. */
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  isLate?: boolean;
+  /** Late and not extended yet: the monitor may extend it once. */
+  canExtend?: boolean;
+  extended?: boolean;
+  evidenceUrl?: string | null;
+  /** A signed link, relative to the API. */
+  evidenceImageUrl?: string | null;
+  returnComment?: string | null;
+  /** The student said they are stuck: why, and since when. */
+  blockedReason?: string | null;
+  blockedUtc?: string | null;
 }
+
+/** The monitor writes a task for a member, with a deadline (by default the sprint's last day). */
+export const addMonitorTask = (
+  squadId: string,
+  body: { title: string; description?: string; assigneeStudentId: string; storyPoints?: number; dueDate?: string },
+) => api.post<unknown>(`/api/v1/monitor/squads/${squadId}/tasks`, body);
+/** Approve a task in Review: Done, with the student's XP. */
+export const approveTask = (taskId: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/approve`);
+/** Return a task in Review to In progress with what to change. */
+export const returnTask = (taskId: string, comment: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/return`, { comment });
+/** Give a late task a new deadline; once only. */
+export const extendTask = (taskId: string, dueDate: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/extend`, { dueDate });
+/** Clear a student's "I'm blocked" flag once the monitor has helped. */
+export const unblockTask = (taskId: string) => api.post<unknown>(`/api/v1/monitor/tasks/${taskId}/unblock`);
+
+export interface LeaveRequestRow {
+  id: string;
+  squadId: string;
+  squadName: string;
+  studentId: string;
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+  decisionNote: string | null;
+  decidedUtc: string | null;
+  createdUtc: string;
+}
+
+/** Leave requests from the monitor's squads, newest first. */
+export const getLeaveRequests = () => api.get<LeaveRequestRow[]>("/api/v1/monitor/leave-requests");
+/** Approve (the student's open deadlines move later by the leave's length) or reject a leave request. */
+export const decideLeave = (id: string, approve: boolean, note?: string) =>
+  api.post<LeaveRequestRow>(`/api/v1/monitor/leave-requests/${id}/decide`, { approve, note: note || undefined });
 
 export type LinkStatus = "Unknown" | "Reachable" | "Expired" | "NotReachable";
 
@@ -628,3 +685,33 @@ export const getSquadCandidates = (squadId: string) => api.get<SquadCandidates>(
 /** Adds the student in the role; ROLE_SEATS_FULL / SQUAD_FULL when no seat is left. */
 export const addSquadStudent = (squadId: string, studentId: string, role: SquadSeatRole) =>
   api.post<void>(`/api/v1/monitor/squads/${squadId}/students`, { studentId, role });
+
+/** What a member was given by teammates (phase E): averages from 1 to 5 and comments, never who wrote them. */
+export interface PeerSummary {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  count: number;
+  teamwork: number | null;
+  communication: number | null;
+  delivery: number | null;
+  comments: string[];
+}
+
+export interface SubmissionExtras {
+  demoVideoUrl: string | null;
+  demoSetByName: string | null;
+  demoSetUtc: string | null;
+  reviewersDone: number;
+  reviewersTotal: number;
+  peerReviews: PeerSummary[];
+}
+
+/** The squad's demo video and its anonymous peer evaluations. */
+export const getSubmissionExtras = (squadId: string) => api.get<SubmissionExtras>(`/api/v1/monitor/squads/${squadId}/submission`);
+
+/** The project clock and one sprint's report, for the squad's monitor (phase F). */
+export const getSquadClock = (squadId: string) => api.get<ProjectClock>(`/api/v1/monitor/squads/${squadId}/clock`);
+export const getSquadSprint = (squadId: string, sprintId: string) =>
+  api.get<SprintReport>(`/api/v1/monitor/squads/${squadId}/sprints/${sprintId}`);

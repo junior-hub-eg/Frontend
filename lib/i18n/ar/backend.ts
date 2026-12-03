@@ -91,4 +91,13 @@ export const backend: Record<string, string> = {
   "Phone number is required.": "رقم الهاتف مطلوب.",
   "Use letters and numbers.": "استخدم حروفًا وأرقامًا.",
   "Use at least 8 characters.": "استخدم 8 أحرف على الأقل.",
+  // Phase E: demo video, peer evaluation, public portfolio
+  "Add your squad's demo video before you submit.": "أضيفوا فيديو العرض التوضيحي للفريق قبل التسليم.",
+  "Give a https link to the demo video (YouTube, Google Drive, Loom...).": "أدخل رابط https لفيديو العرض (يوتيوب، Google Drive، Loom...).",
+  "This student is not in your squad.": "هذا الطالب ليس في فريقك.",
+  "You already submitted, so your evaluations are closed.": "سلّمت عملك بالفعل، لذا أُغلقت تقييماتك.",
+  "Give each score from 1 to 5.": "أعطِ كل درجة من 1 إلى 5.",
+  "Keep the comment under 500 characters.": "اجعل التعليق أقل من 500 حرف.",
+  "This portfolio is not public.": "هذا الملف التعريفي غير متاح.",
+  "You cannot evaluate yourself.": "لا يمكنك تقييم نفسك.",
 };

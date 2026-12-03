@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Globe,
   GraduationCap,
   KeyRound,
   LoaderCircle,
@@ -27,6 +28,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
+import { PortfolioSwitch } from "./submission-extras";
 import { changeAvatar, setGender } from "@/lib/auth/api-auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { PASSWORD_RULES } from "@/lib/auth/password-rules";
@@ -422,6 +424,10 @@ export default function ProfilePage() {
             {/* Account */}
             <Section title={tk("Password")} icon={KeyRound}>
               <PasswordForm />
+            </Section>
+
+            <Section title={tk("Public portfolio")} icon={Globe}>
+              <PortfolioSwitch />
             </Section>
 
             <Section title={tk("Privacy")} icon={ShieldCheck}>

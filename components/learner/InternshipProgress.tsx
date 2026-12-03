@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ListChecks,
   MoreHorizontal,
+  OctagonAlert,
   Plane,
   Plus,
   Star,
@@ -20,9 +21,11 @@ import {
 } from "lucide-react";
 import { errorMessage } from "@/lib/api-client";
 import {
-  createTask,
+  apiHref,
+  blockTask,
   getSquadLinks,
   moveTask,
+  sendTaskEvidence,
   type SquadLinks,
   type Leaderboard as LeaderboardData,
   type Squad,
@@ -30,11 +33,16 @@ import {
   type Sprint,
   type TaskBoard as TaskBoardData,
   type TaskStatus,
+  unblockTask,
 } from "@/lib/interns-api";
 import { mentorAvatar } from "@/lib/avatars";
 import { avatarFor, memberIndex, ROLE_TITLE, ROLE_TAG, useInterns } from "./interns-data";
-import { LinkChips, MyLinksEditor } from "./work-links";
+import { LinkChips, MyAccountsEditor } from "./work-links";
+import { WorkActivityCard } from "./work-activity";
+import { LeaveCard } from "./leave-requests";
 import { ProjectSubmitCard } from "./ProjectSubmitCard";
+import { DemoVideoCard, PeerReviewCard } from "./submission-extras";
+import { ProjectClockCard } from "./project-clock-card";
 import { useT } from "@/lib/i18n/client";
 import { currentLocale, tk } from "@/lib/i18n/translate";
 import RedirectToSquad, { SQUAD_PAGE } from "./RedirectToSquad";
@@ -42,6 +50,7 @@ import { TeamChatButton } from "./TeamChat";
 import { SquadCompetitorDialog } from "./SquadCompetitorDialog";
 import { getConversations, openChat } from "@/lib/chat-api";
 import { CatalogLinks, ProjectLogo } from "@/components/learner/ProjectCatalogParts";
+import { TaskDeadline, TaskEvidenceDialog } from "./task-evidence";
 
 const IMG = "/images/Intern";
 const BG = `${IMG}/bg-park.png`;
@@ -274,25 +283,116 @@ function SprintCard({ sprint }: { sprint: Sprint | null }) {
   );
 }
 
-function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex: number; onMove: (task: SquadTask, to: TaskStatus) => void }) {
+function TaskCard({
+  task,
+  avatarIndex,
+  onMove,
+  onChanged,
+}: {
+  task: SquadTask;
+  avatarIndex: number;
+  onMove: (task: SquadTask, to: TaskStatus) => void;
+  onChanged: () => void;
+}) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
-  const moves = BOARD_COLUMNS.filter((s) => s !== task.status);
+  const [blocking, setBlocking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
+  // Decisions of 1–2 Dec 2026: Done is the monitor's, and a late task is locked.
+  const locked = task.status === "Done" || !!task.isLate;
+  const moves = locked ? [] : BOARD_COLUMNS.filter((s) => s !== task.status && s !== "Done");
+  // Phase D: the assignee says what blocks an open task; the monitor is told.
+  const canBlock = task.isMine && !task.isLate && (task.status === "ToDo" || task.status === "InProgress");
+
+  async function saveBlock(clear: boolean) {
+    setBusy(true);
+    setBlockError(null);
+    try {
+      if (clear) await unblockTask(task.id);
+      else await blockTask(task.id, reason.trim());
+      setBlocking(false);
+      setReason("");
+      onChanged();
+    } catch (e) {
+      setBlockError(errorMessage(e, "We couldn't save this. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
   const tag = task.assignee ? ROLE_TAG[task.assignee.role] : null;
   const avatar = task.assignee ? avatarFor(task.assignee.photoUrl, avatarIndex) : null;
 
   return (
     <li
-      draggable={task.isMine}
+      draggable={task.isMine && !locked}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", task.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      className={`relative rounded-[0.9em] bg-white p-[0.7em] shadow-sm ${task.isMine ? "cursor-grab active:cursor-grabbing" : ""} ${
+      className={`relative min-w-0 rounded-[0.9em] bg-white p-[0.7em] shadow-sm ${task.isMine && !locked ? "cursor-grab active:cursor-grabbing" : ""} ${
         task.isMine && task.status === "Review" ? "border-s-[0.3em] border-s-[#ff9a1f]" : ""
-      }`}
+      } ${task.isLate || task.blockedReason ? "border-s-[0.3em] border-s-[#d64545]" : ""}`}
     >
       <p className="text-[0.85em] font-semibold text-[#14365a]">{task.title}</p>
+      <TaskDeadline task={task} />
+      {task.blockedReason && (
+        <p className="mt-[0.4em] flex items-start gap-[0.3em] rounded-[0.5em] bg-[#fdecec] px-[0.5em] py-[0.3em] text-[0.7em] text-[#b83232]">
+          <OctagonAlert className="mt-[0.1em] h-[1.1em] w-[1.1em] shrink-0" />
+          <span>
+            <span className="font-bold">{t("Blocked:")}</span> {task.blockedReason}
+          </span>
+        </p>
+      )}
+      {blocking && (
+        <form
+          className="mt-[0.4em] grid gap-[0.3em]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (reason.trim()) void saveBlock(false);
+          }}
+        >
+          <textarea
+            value={reason}
+            maxLength={500}
+            rows={2}
+            autoFocus
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("What stops you? Your monitor will see it.")}
+            aria-label={t("What blocks this task")}
+            className="w-full rounded-[0.5em] border border-[#14365a]/15 px-[0.5em] py-[0.3em] text-[0.75em] outline-none focus:ring-2 focus:ring-[#d64545]/30"
+          />
+          <div className="flex justify-end gap-[0.3em] text-[0.7em]">
+            <button type="button" onClick={() => setBlocking(false)} className="rounded-[0.5em] px-[0.6em] py-[0.25em] font-semibold text-[#14365a]/70">
+              {t("Cancel")}
+            </button>
+            <button type="submit" disabled={busy || !reason.trim()} className="rounded-[0.5em] bg-[#d64545] px-[0.7em] py-[0.25em] font-semibold text-white disabled:opacity-50">
+              {t("Tell my monitor")}
+            </button>
+          </div>
+        </form>
+      )}
+      {blockError && <p className="mt-[0.3em] text-[0.7em] font-semibold text-[#b83232]">{blockError}</p>}
+      {task.returnComment && task.status !== "Done" && (
+        <p className="mt-[0.4em] rounded-[0.5em] bg-[#fff4e0] px-[0.5em] py-[0.3em] text-[0.7em] text-[#8a5300]">
+          <span className="font-bold">{t("Your monitor:")}</span> {task.returnComment}
+        </p>
+      )}
+      {task.evidenceUrl && (
+        <a
+          href={task.evidenceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-[0.3em] block truncate text-[0.7em] font-semibold text-[#12939b] underline"
+        >
+          {task.evidenceUrl}
+        </a>
+      )}
+      {task.evidenceImageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed API link, not a static asset
+        <img src={apiHref(task.evidenceImageUrl)} alt={t("Screenshot of the work")} className="mt-[0.3em] max-h-[6em] w-full rounded-[0.5em] object-cover" />
+      )}
       <div className="mt-[0.5em] flex flex-wrap items-center gap-[0.4em]">
         {avatar && (
           <span
@@ -317,7 +417,7 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
             {t("Assigned to you")}
           </span>
         )}
-        {task.isMine ? (
+        {task.isMine && (moves.length > 0 || canBlock) ? (
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -344,9 +444,23 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
               }}
               className="w-full rounded-[0.5em] px-[0.6em] py-[0.4em] text-start text-[0.75em] font-semibold text-[#14365a] hover:bg-[#eef2f7]"
             >
-              {t("Move to {column}", { column: t(COLUMN_STYLE[to].title) })}
+              {to === "Review" ? t("Send to Review") : t("Move to {column}", { column: t(COLUMN_STYLE[to].title) })}
             </button>
           ))}
+          {canBlock && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMenuOpen(false);
+                if (task.blockedReason) void saveBlock(true);
+                else setBlocking(true);
+              }}
+              className="w-full rounded-[0.5em] px-[0.6em] py-[0.4em] text-start text-[0.75em] font-semibold text-[#b83232] hover:bg-[#fdecec]"
+            >
+              {task.blockedReason ? t("Clear the block") : t("I'm blocked")}
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -356,67 +470,17 @@ function TaskCard({ task, avatarIndex, onMove }: { task: SquadTask; avatarIndex:
 /** "To Do" to "Review" to "Done"; In Progress shows only while a task is in it (older squads). */
 const BOARD_COLUMNS: TaskStatus[] = ["ToDo", "Review", "Done"];
 
-function AddTaskForm({ onAdd }: { onAdd: (title: string) => Promise<boolean> }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [saving, setSaving] = useState(false);
-  if (!open)
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-[0.7em] flex w-full items-center justify-center gap-[0.3em] text-[0.85em] font-semibold text-[#14365a]"
-      >
-        <Plus className="h-[1.1em] w-[1.1em]" /> {t("Add Task")}
-      </button>
-    );
-  return (
-    <form
-      className="mt-[0.7em] flex flex-col gap-[0.4em]"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!title.trim()) return;
-        setSaving(true);
-        if (await onAdd(title.trim())) {
-          setTitle("");
-          setOpen(false);
-        }
-        setSaving(false);
-      }}
-    >
-      <input
-        autoFocus
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        maxLength={200}
-        placeholder={t("What will you do?")}
-        aria-label={t("New task")}
-        className="rounded-[0.7em] border border-[#14365a]/15 bg-white px-[0.7em] py-[0.5em] text-[0.85em] text-[#14365a] outline-none focus:ring-2 focus:ring-[#12939b]/30"
-      />
-      <div className="flex gap-[0.4em]">
-        <button type="submit" disabled={saving || !title.trim()} className="rounded-[0.6em] bg-[#14365a] px-[0.9em] py-[0.35em] text-[0.8em] font-semibold text-white disabled:opacity-50">
-          {saving ? t("Adding…") : t("Add")}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className="text-[0.8em] font-semibold text-[#14365a]/70 hover:underline">
-          {t("Cancel")}
-        </button>
-      </div>
-    </form>
-  );
-}
-
 function TaskBoard({
   board,
   members,
   onMove,
-  onAdd,
+  onChanged,
   message,
 }: {
   board: TaskBoardData | null;
   members: Map<string, number>;
   onMove: (task: SquadTask, to: TaskStatus) => void;
-  onAdd: (title: string) => Promise<boolean>;
+  onChanged: () => void;
   message: string | null;
 }) {
   const t = useT();
@@ -484,20 +548,26 @@ function TaskBoard({
                 </span>
               </div>
 
-              <ul className="grid gap-[0.6em]">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-[0.6em]">
                 {col.tasks.map((task) => (
                   <TaskCard
                     key={task.id}
                     task={task}
                     avatarIndex={(task.assignee && members.get(task.assignee.studentId)) ?? 0}
                     onMove={onMove}
+                    onChanged={onChanged}
                   />
                 ))}
               </ul>
 
-              {col.status === "ToDo" && <AddTaskForm onAdd={onAdd} />}
-              {col.tasks.length === 0 && col.status !== "ToDo" && (
-                <p className="py-[1em] text-center text-[0.75em] text-[#14365a]/55">{t("Drag your tasks here")}</p>
+              {col.tasks.length === 0 && (
+                <p className="py-[1em] text-center text-[0.75em] text-[#14365a]/55">
+                  {col.status === "ToDo"
+                    ? t("Your monitor adds your tasks here.")
+                    : col.status === "Done"
+                      ? t("Your monitor moves a task here after checking it.")
+                      : t("Drag your tasks here")}
+                </p>
               )}
             </div>
           );
@@ -569,7 +639,7 @@ function Leaderboard({ data }: { data: LeaderboardData | null }) {
   );
 }
 
-/** Every member's links to the project (Figma, GitHub, Vercel, the server, ...); the student edits their own. */
+/** Every member's links to the project (Figma, GitHub, Vercel, the server, ...), written by the admin; the student gives their accounts. */
 function ProjectLinks() {
   const t = useT();
   const [links, setLinks] = useState<SquadLinks | null>(null);
@@ -594,17 +664,16 @@ function ProjectLinks() {
         <h2 className="text-[1.3em] font-extrabold text-[#14365a]">{t("Project Links")}</h2>
         {me && !editing && (
           <button type="button" onClick={() => setEditing(true)} className="ms-auto text-[0.85em] font-semibold text-[#12939b] hover:underline">
-            {me.links.length ? t("Edit my links") : t("+ Add my links")}
+            {t("My GitHub & Figma accounts")}
           </button>
         )}
       </div>
       {me && editing && (
         <div className="mt-[0.7em] rounded-[0.9em] bg-[#eef6fb] p-[0.7em]">
-          <MyLinksEditor
-            me={me}
-            onSaved={(l) => {
-              setLinks(l);
+          <MyAccountsEditor
+            onSaved={() => {
               setEditing(false);
+              getSquadLinks().then(setLinks, () => {});
             }}
           />
         </div>
@@ -640,25 +709,18 @@ export default function InternshipProgress() {
     getConversations().then((all) => setTeamUnread(all.find((c) => c.squadId === squadId)?.unread ?? 0), () => undefined);
   }, [squadId]);
 
+  const [evidenceFor, setEvidenceFor] = useState<SquadTask | null>(null);
+
   async function handleMove(task: SquadTask, to: TaskStatus) {
     setMoveError(null);
+    if (task.isLate) return setMoveError(t("This task is past its deadline. Ask your monitor for an extension."));
+    if (to === "Done") return setMoveError(t("Your monitor marks a task Done after checking your work."));
+    if (to === "Review") return setEvidenceFor(task);
     try {
       await moveTask(task.id, to);
       await reload();
     } catch (e) {
       setMoveError(errorMessage(e, "We couldn't move this task. Please try again."));
-    }
-  }
-
-  async function handleAdd(title: string) {
-    setMoveError(null);
-    try {
-      await createTask(title);
-      await reload();
-      return true;
-    } catch (e) {
-      setMoveError(errorMessage(e, "We couldn't add this task. Please try again."));
-      return false;
     }
   }
 
@@ -716,9 +778,14 @@ export default function InternshipProgress() {
               }}
             />
             <SprintCard sprint={sprint} />
+            <ProjectClockCard className={solid} />
             <ProjectSubmitCard />
+            <DemoVideoCard className={solid} />
+            <PeerReviewCard className={solid} />
             <ProjectLinks />
-            <TaskBoard board={board} members={memberIndex(squad)} onMove={handleMove} onAdd={handleAdd} message={moveError} />
+            <WorkActivityCard className={solid} />
+            <LeaveCard className={solid} onChanged={() => void reload()} />
+            <TaskBoard board={board} members={memberIndex(squad)} onMove={handleMove} onChanged={() => void reload()} message={moveError} />
           </div>
 
           {/* Leaderboard: last on mobile, under the pod on desktop */}
@@ -728,6 +795,17 @@ export default function InternshipProgress() {
         </div>
       </div>
 
+      {evidenceFor && (
+        <TaskEvidenceDialog
+          task={evidenceFor}
+          onClose={() => setEvidenceFor(null)}
+          onSend={async (url, file) => {
+            await sendTaskEvidence(evidenceFor.id, url, file);
+            setEvidenceFor(null);
+            await reload();
+          }}
+        />
+      )}
     </div>
   );
 }

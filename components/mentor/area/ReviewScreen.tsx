@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Card, ErrorState, LevelBadge, MentorAvatar, MentorPage, Pill, PrimaryButton, ProgressBar, RolePill, SecondaryButton, Skeleton, useRelative } from "../mentor-area-ui";
 import { useApi } from "../use-api";
+import { SubmissionCard } from "./submission-card";
 
 const CRITERIA = [
   { key: "qualityOfWork", label: "Quality of work" },
@@ -100,6 +101,7 @@ export default function ReviewScreen({ squadId, round }: { squadId: string; roun
       }
     >
       <div className="grid items-start gap-[1.4em] lg:grid-cols-[28em_1fr]">
+        <div className="grid min-w-0 gap-[1.4em]">
         <Card>
           <h2 className="text-[1.15em] font-bold text-[#1b2d54]">{t("The work")}</h2>
           <div className="mt-[1em] rounded-[1em] bg-[#eef6f6] p-[1em]">
@@ -131,6 +133,8 @@ export default function ReviewScreen({ squadId, round }: { squadId: string; roun
             ))}
           </ul>
         </Card>
+        <SubmissionCard squadId={squadId} />
+        </div>
 
         <Card>
           <div className="flex items-center justify-between gap-3">

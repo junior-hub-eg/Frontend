@@ -4,7 +4,7 @@
  * for example NO_SQUAD, NOT_TASK_OWNER or INVALID_TRANSITION.
  */
 import type { CatalogLink } from "@/lib/projects-api";
-import { api } from "@/lib/api-client";
+import { API_BASE_URL, api } from "@/lib/api-client";
 
 export type SquadRole = "Frontend" | "Backend" | "UIUX" | "AI" | "Testing" | "Data" | "Mobile" | "Gaming";
 export type TaskStatus = "ToDo" | "InProgress" | "Review" | "Done";
@@ -80,7 +80,59 @@ export interface SquadTask {
   storyPoints: number;
   assignee: { studentId: string; firstName: string; photoUrl: string | null; role: SquadRole } | null;
   isMine: boolean;
+  description?: string | null;
+  /** The deadline, YYYY-MM-DD (2 Dec 2026); daysLeft is negative once past. */
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  /** Past the deadline and not yet in Review: the student cannot move it. */
+  isLate?: boolean;
+  canExtend?: boolean;
+  /** The monitor used the one extension. */
+  extended?: boolean;
+  evidenceUrl?: string | null;
+  /** A signed link, relative to the API. */
+  evidenceImageUrl?: string | null;
+  /** What the monitor asked for when they returned the task. */
+  returnComment?: string | null;
+  /** The assignee pressed Blocked with this reason (phase D); null when not blocked. */
+  blockedReason?: string | null;
+  blockedUtc?: string | null;
 }
+
+/** Marks an own task blocked; the monitor is told (phase D). */
+export const blockTask = (taskId: string, reason: string) => api.post(`/api/v1/interns/tasks/${taskId}/block`, { reason });
+export const unblockTask = (taskId: string) => api.delete(`/api/v1/interns/tasks/${taskId}/block`);
+
+/** A leave request (phase D): the monitor answers; approved, the open deadlines move later by its length. */
+export interface LeaveRequest {
+  id: string;
+  squadId: string;
+  squadName: string;
+  studentId: string;
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+  decisionNote: string | null;
+  decidedUtc: string | null;
+  createdUtc: string;
+}
+export const getMyLeave = () => api.get<LeaveRequest[]>("/api/v1/interns/leave");
+export const askLeave = (body: { startDate: string; endDate: string; reason: string }) => api.post<LeaveRequest>("/api/v1/interns/leave", body);
+export const cancelLeave = (id: string) => api.delete(`/api/v1/interns/leave/${id}`);
+
+/** Sends an own task to Review with the link to the work and a screenshot (1 Dec 2026). */
+export function sendTaskEvidence(taskId: string, url: string, screenshot: File) {
+  const form = new FormData();
+  form.append("url", url);
+  form.append("screenshot", screenshot);
+  return api.postForm<MoveTaskResult>(`/api/v1/interns/tasks/${taskId}/evidence`, form);
+}
+
+/** An API-relative link (the screenshot's) made absolute. */
+export const apiHref = (path: string) => `${API_BASE_URL}${path}`;
 
 export interface TaskBoard {
   sprintId: string;
@@ -157,7 +209,8 @@ export interface SquadMemberLinks {
   totalXp: number;
   /** The kinds of link this member's role usually shares (suggested first). */
   kinds: WorkLinkKind[];
-  links: { kind: WorkLinkKind; url: string }[];
+  /** access (2 Dec 2026): None, Pending, Invited, Granted, ReadOnly or Failed. */
+  links: { kind: WorkLinkKind; url: string; access?: LinkAccess; accessNote?: string | null }[];
   /** The member shared at least one link. */
   ready: boolean;
 }
@@ -169,9 +222,42 @@ export interface SquadLinks {
   members: SquadMemberLinks[];
 }
 
+export type LinkAccess = "None" | "Pending" | "Invited" | "Granted" | "ReadOnly" | "Failed";
+
 export const getSquadLinks = () => api.get<SquadLinks>("/api/v1/interns/squad/links");
-/** Replaces the student's own links (any number up to 10, any kind); an empty list removes them all. */
-export const saveMyLinks = (links: { kind: WorkLinkKind; url: string }[]) => api.put<SquadLinks>("/api/v1/interns/squad/links", { links });
+
+/** The student's accounts (2 Dec 2026): the admin gives access to the project's GitHub repository and Figma file. */
+export interface StudentAccounts {
+  githubUsername: string | null;
+  figmaEmail: string | null;
+}
+/** What GitHub and Figma reported on the squad's project (phase C, 2 Dec 2026). */
+export type WorkActivityKind = "Commit" | "PullRequestOpened" | "PullRequestMerged" | "FigmaVersion" | "FigmaComment";
+export interface WorkActivity {
+  id: string;
+  source: "GitHub" | "Figma";
+  kind: WorkActivityKind;
+  title: string;
+  url: string | null;
+  actor: string | null;
+  studentId: string | null;
+  studentName: string | null;
+  xpAwarded: number;
+  occurredUtc: string;
+  createdUtc: string;
+}
+export interface SquadWorkActivity {
+  squadId: string;
+  items: WorkActivity[];
+  /** Your XP today from commits, merged pull requests and Figma versions. */
+  xpToday: number | null;
+  /** The most such XP a day; null when there is no daily limit. */
+  xpDailyMax: number | null;
+}
+export const getSquadActivity = () => api.get<SquadWorkActivity>("/api/v1/interns/squad/activity");
+export const getMyAccounts = () => api.get<StudentAccounts>("/api/v1/student/accounts");
+/** An empty value removes it. A new GitHub username sends the repository invites at once. */
+export const saveMyAccounts = (body: { githubUsername: string; figmaEmail: string }) => api.put<StudentAccounts>("/api/v1/student/accounts", body);
 
 /* ---------- Internship access, matchmaking and own tasks ---------- */
 
@@ -303,3 +389,159 @@ export const getChatMessages = (w: string | null, before?: string) =>
 export const sendChatMessage = (w: string | null, body: string) =>
   api.post<ChatMessage>("/api/v1/interns/chat/messages", { with: w, body }, timeout());
 export const markChatRead = (w: string | null) => api.post<void>("/api/v1/interns/chat/read", { with: w }, timeout());
+
+// ---------- Phase E (3 Dec 2026): demo video, peer evaluation, public portfolio ----------
+
+export interface DemoVideo {
+  url: string | null;
+  setByName: string | null;
+  setUtc: string | null;
+}
+
+/** The squad's demo video; no one submits before it is added. */
+export const getDemoVideo = () => api.get<DemoVideo>("/api/v1/interns/project/demo");
+export const setDemoVideo = (url: string) => api.put<DemoVideo>("/api/v1/interns/project/demo", { url });
+
+/** A teammate and the signed-in student's own (optional, anonymous) evaluation of them; scores null until rated. */
+export interface MyPeerReview {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  teamwork: number | null;
+  communication: number | null;
+  delivery: number | null;
+  comment: string | null;
+  updatedUtc: string | null;
+}
+
+export const getPeerReviews = () => api.get<MyPeerReview[]>("/api/v1/interns/peer-reviews");
+export const ratePeer = (studentId: string, body: { teamwork: number; communication: number; delivery: number; comment?: string }) =>
+  api.put<MyPeerReview>(`/api/v1/interns/peer-reviews/${studentId}`, body);
+
+export interface PortfolioSettings {
+  isPublic: boolean;
+  slug: string | null;
+}
+
+export const getPortfolioSettings = () => api.get<PortfolioSettings>("/api/v1/student/portfolio");
+export const setPortfolioPublic = (isPublic: boolean) => api.put<PortfolioSettings>("/api/v1/student/portfolio", { isPublic });
+
+export interface PortfolioProject {
+  title: string;
+  description: string;
+  techStack: string[];
+  level: string;
+  squadName: string;
+  role: string;
+  completedUtc: string | null;
+  demoVideoUrl: string | null;
+  repoUrl: string | null;
+  tasksDone: number;
+  pointsDone: number;
+}
+
+export interface Portfolio {
+  fullName: string;
+  photoUrl: string | null;
+  trackName: string | null;
+  totalXp: number;
+  projects: PortfolioProject[];
+}
+
+/** Anyone with the link; 404 when the portfolio is not public. */
+export const getPublicPortfolio = (slug: string) => api.get<Portfolio>(`/api/v1/portfolio/${encodeURIComponent(slug)}`);
+
+/* Phase F (3 Dec 2026): the project clock, a ring split into the project's sprints that fills as each sprint completes. */
+
+export interface ClockSprint {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: "Planned" | "Active" | "Closed";
+  /** Tasks done of the sprint's tasks, in percent: how full its segment is. */
+  progress: number;
+  tasksDone: number;
+  tasksTotal: number;
+  pointsDone: number;
+  pointsTotal: number;
+}
+
+export interface ProjectClock {
+  squadId: string;
+  squadName: string;
+  projectTitle: string;
+  status: ProjectStatusName;
+  completedUtc: string | null;
+  progress: number;
+  sprints: ClockSprint[];
+}
+
+export type ProjectStatusName = "InProgress" | "InReview" | "Completed";
+
+export interface SprintTask {
+  id: string;
+  title: string;
+  status: "ToDo" | "InProgress" | "Review" | "Done";
+  storyPoints: number;
+  dueDate: string | null;
+  completedUtc: string | null;
+  late: boolean;
+  extended: boolean;
+  returned: number;
+  evidenceUrl: string | null;
+}
+
+export interface MemberSprint {
+  studentId: string;
+  fullName: string;
+  photoUrl: string | null;
+  role: string;
+  tasksDone: number;
+  tasksTotal: number;
+  pointsDone: number;
+  late: number;
+  extended: number;
+  returned: number;
+  commits: number;
+  pullRequests: number;
+  figmaVersions: number;
+  xp: number;
+  /** The monitor's score from 1 to 5, on the last sprint; a student sees only their own, when shared. */
+  mentorScore: number | null;
+  tasks: SprintTask[];
+}
+
+export interface SprintReview {
+  round: number;
+  decision: "Approved" | "ChangesRequested";
+  feedback: string;
+  createdUtc: string;
+  averageScore: number | null;
+}
+
+export interface SprintReport extends Omit<ClockSprint, "id"> {
+  squadId: string;
+  squadName: string;
+  sprintId: string;
+  delays: number;
+  members: MemberSprint[];
+  reviews: SprintReview[];
+}
+
+/** A project the student is or was in; finished ones stay viewable. */
+export interface MyProject {
+  squadId: string;
+  squadName: string;
+  projectTitle: string;
+  level: string;
+  status: ProjectStatusName;
+  isCurrent: boolean;
+  joinedUtc: string;
+  completedUtc: string | null;
+}
+
+export const getMyProjects = () => api.get<MyProject[]>("/api/v1/interns/projects");
+export const getMyClock = (squadId: string) => api.get<ProjectClock>(`/api/v1/interns/squads/${squadId}/clock`);
+export const getMySprint = (squadId: string, sprintId: string) => api.get<SprintReport>(`/api/v1/interns/squads/${squadId}/sprints/${sprintId}`);
