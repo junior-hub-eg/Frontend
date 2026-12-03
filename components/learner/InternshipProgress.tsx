@@ -467,8 +467,8 @@ function TaskCard({
   );
 }
 
-/** "To Do" to "Review" to "Done"; In Progress shows only while a task is in it (older squads). */
-const BOARD_COLUMNS: TaskStatus[] = ["ToDo", "Review", "Done"];
+/** "To Do" to "In Progress" to "Review" to "Done" (3 Dec 2026: In Progress is back, so the squad sees who is working on what). */
+const BOARD_COLUMNS: TaskStatus[] = ORDER;
 
 function TaskBoard({
   board,
