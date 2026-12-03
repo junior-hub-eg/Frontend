@@ -129,16 +129,24 @@ export function LearnerShell({
             </kbd>
           </form>
 
+          <div data-tour="language" className="flex">
           <LanguageSwitcher className="h-[2.8em] gap-[0.5em] rounded-full border border-white/70 bg-white/55 px-[1em] text-[0.95em] font-medium text-[#14365a] backdrop-blur" />
+          </div>
 
           <div className="ms-auto flex items-center gap-[1.2em]">
-            {!closed.has("AI Assistant") && <AssistantButton />}
+            {!closed.has("AI Assistant") && (
+              <div data-tour="assistant" className="flex">
+                <AssistantButton />
+              </div>
+            )}
             {!closed.has("Messages") && <ChatButton />}
-            <NotificationBell home="/learner" />
+            <div data-tour="notifications" className="flex">
+              <NotificationBell home="/learner" />
+            </div>
 
             {/* The track in focus and the student's level in it; hidden until the student has a track */}
             {(levelLabel || trackLabel) && (
-              <div className="hidden h-[2.8em] items-center gap-[0.6em] rounded-full border border-white/70 bg-white/55 px-[1em] text-[0.95em] font-semibold text-[#14365a] backdrop-blur md:flex">
+              <div data-tour="level" className="hidden h-[2.8em] items-center gap-[0.6em] rounded-full border border-white/70 bg-white/55 px-[1em] text-[0.95em] font-semibold text-[#14365a] backdrop-blur md:flex">
                 <Award className="h-[1.3em] w-[1.3em] text-[#14365a]" />
                 {levelLabel && <span>{t(levelLabel)}</span>}
                 {trackLabel && <span className="ms-[0.6em] font-bold">{t(trackLabel)}</span>}
@@ -150,6 +158,7 @@ export function LearnerShell({
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-expanded={menuOpen}
+                data-tour="profile"
                 className="flex h-[2.8em] items-center gap-[0.7em] rounded-full border border-white/70 bg-white/55 ps-[0.3em] pe-[1em] text-[0.95em] font-medium text-[#14365a] backdrop-blur"
               >
                 <span

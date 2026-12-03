@@ -11,6 +11,7 @@ import { getToken } from "@/lib/auth/token";
 import { LoaderCircle, RotateCcw } from "lucide-react";
 import { AssistantChat } from "./AssistantChat";
 import { LearnerShell } from "./learner-shell";
+import { LearnerTour } from "./LearnerTour";
 import { useT } from "@/lib/i18n/client";
 
 /** LOCAL ONLY: NEXT_PUBLIC_SKIP_AUTH=true in .env.local skips the login check and the "needs a track" lock. Off by default and ignored in production. */
@@ -153,6 +154,8 @@ export function LearnerLayoutClient({ children }: { children: ReactNode }) {
       )}
       {/* The assistant also helps a new student find their way, so it is there before a track is chosen. */}
       {(user || SKIP_AUTH) && <AssistantChat key={user?.email ?? "local"} />}
+      {/* The first-visit tour, once the dashboard is open (after Find your track). */}
+      <LearnerTour enabled={!locked && pathname === "/learner/dashboard"} storageKey={user?.email ?? "local"} />
     </LearnerShell>
   );
 }

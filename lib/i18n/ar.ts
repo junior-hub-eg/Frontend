@@ -31,6 +31,7 @@ import { projectBrief } from "./ar/project-brief";
 import { chat } from "./ar/chat";
 import { permissions } from "./ar/permissions";
 import { aiIntegration } from "./ar/ai-integration";
+import { tour } from "./ar/tour";
 
 /** Arabic translations, keyed by the English text. `node scripts/i18n-check.mjs` lists missing ones. */
 export const ar: Record<string, string> = {
@@ -68,4 +69,5 @@ export const ar: Record<string, string> = {
   ...reportKit,
   ...projectBrief,
   ...permissions,
+  ...tour,
 };
