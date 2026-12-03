@@ -32,6 +32,7 @@ import { getMonitorProfile, getMentorAreaBadges, searchMentorArea, type MentorAr
 import { getNotifications, getUnreadNotificationCount, markNotificationRead, notificationText, timeAgo, type AppNotification } from "@/lib/notifications-api";
 import { MentorAvatar } from "./mentor-area-ui";
 import { ChatButton } from "@/components/chat/ChatButton";
+import { MentorTour } from "./MentorTour";
 
 const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true" && process.env.NODE_ENV !== "production";
 const noopSubscribe = () => () => {};
@@ -175,6 +176,7 @@ export function MentorShell({ children }: { children: ReactNode }) {
                   <Link
                     href={item.href as Route}
                     title={t(item.label)}
+                    data-tour={`nav:${item.href}`}
                     aria-current={active ? "page" : undefined}
                     className={`relative flex items-center gap-3 rounded-[0.9rem] text-[0.82rem] transition-colors ${
                       labels ? "w-full px-4 py-2.5" : "size-[3rem] justify-center"
@@ -217,6 +219,7 @@ export function MentorShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
             aria-label={t("Change language")}
+            data-tour="language"
             className="pointer-events-auto flex h-[2.6em] items-center gap-[0.5em] rounded-full border border-white/70 bg-white/55 px-[1.1em] text-[0.85em] font-semibold text-[#14365a] shadow-[0_6px_18px_rgba(60,160,230,0.2)] backdrop-blur"
           >
             {locale === "ar" ? "AR" : "EN"} <ChevronDown className="size-[1em]" />
@@ -229,6 +232,7 @@ export function MentorShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={toggleBell}
                 aria-label={t("Notifications")}
+                data-tour="notifications"
                 aria-expanded={bellOpen}
                 className="relative grid size-[2.7em] place-items-center rounded-full border border-white/70 bg-white/55 text-[#14365a] shadow-[0_6px_18px_rgba(60,160,230,0.2)] backdrop-blur hover:bg-white/80"
               >
@@ -277,6 +281,7 @@ export function MentorShell({ children }: { children: ReactNode }) {
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
+                data-tour="profile"
                 className="flex h-[2.7em] items-center gap-[0.6em] rounded-full border border-white/70 bg-white/55 ps-[0.25em] pe-[0.9em] text-[0.9em] font-semibold text-[#14365a] shadow-[0_6px_18px_rgba(60,160,230,0.2)] backdrop-blur hover:bg-white/80"
               >
                 <MentorAvatar name={displayName} photoUrl={photoUrl} className="size-[2.2em]" />
@@ -314,6 +319,8 @@ export function MentorShell({ children }: { children: ReactNode }) {
           </PageGate>
         </div>
       </main>
+      {/* The first-visit tour, on the overview page. */}
+      <MentorTour enabled={pathname === "/mentor/dashboard"} storageKey={user?.email ?? "local"} />
     </div>
   );
 }
