@@ -68,6 +68,7 @@ function NavLink({
     <Link
       href={item.href}
       title={name}
+      data-tour={`nav:${item.href}`}
       onClick={onNavigate}
       className={cn(
         "flex h-[2.8em] items-center gap-[0.9em] rounded-[0.7em] text-[1.05em] transition-colors",

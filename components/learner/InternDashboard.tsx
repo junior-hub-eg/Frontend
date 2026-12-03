@@ -371,6 +371,7 @@ export default function InternDashboard() {
               key={b.label}
               href={b.href as Route}
               aria-label={t(b.label)}
+              data-tour={`scene:${b.href}`}
               className="group relative z-10 block cursor-pointer rounded-3xl [container-type:inline-size] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#6b2fd1]"
             >
               <Image
@@ -446,6 +447,7 @@ export default function InternDashboard() {
             key={b.label}
             href={b.href as Route}
             aria-label={t(b.label)}
+            data-tour={`scene:${b.href}`}
             className={`group absolute ${b.z} block cursor-pointer rounded-3xl transition-[left] duration-300 [container-type:inline-size] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#6b2fd1]`}
             style={sceneStyle(b)}
           >
